@@ -1,0 +1,78 @@
+import AppKit
+import Foundation
+import VoiceCore
+
+/// Modalità demo / istantanee per sviluppo, attivata da variabili d'ambiente:
+///   VOXFORGE_DEMO=live|welcome|phase|result|history   (voce sintetica, nessun microfono)
+///   VOXFORGE_SNAPSHOT=/percorso/file.png               (salva la finestra e chiude l'app)
+enum DemoMode {
+    static let env = ProcessInfo.processInfo.environment
+    static var scenario: String? { env["VOXFORGE_DEMO"] }
+    static var snapshotPath: String? { env["VOXFORGE_SNAPSHOT"] }
+    static var isActive: Bool { scenario != nil }
+
+    /// Risultato d'esempio (baritono) calcolato dall'analizzatore vero su dati sintetici.
+    static func sampleResult() -> VoiceProfileResult {
+        func glide(_ notes: [Double], step: Double) -> [PitchSample] {
+            var out: [PitchSample] = []
+            var t = 0.0
+            for n in notes {
+                for _ in 0..<Int(step / 0.0107) {
+                    out.append(PitchSample(t: t, midi: n + 0.08 * sin(t * 34), confidence: 0.95)); t += 0.0107
+                }
+            }
+            return out
+        }
+        var siren: [PitchSample] = []
+        var t = 0.0
+        while t < 6 {
+            var m = t < 3 ? 45 + 29 * t / 3 : 74 - 29 * (t - 3) / 3
+            if t < 3, m > 64, m < 67 { m = 67 }
+            siren.append(PitchSample(t: t, midi: m, confidence: 0.95)); t += 0.0107
+        }
+        var r = ProfileAnalyzer.analyze(ProfileInput(
+            comfortable: glide([53], step: 6),
+            descent: glide([53, 50, 48, 45, 43], step: 0.8),
+            ascent: glide([53, 57, 60, 64, 67], step: 0.8),
+            siren: siren, selfReport: .male))
+        r.date = Date().addingTimeInterval(-3600)
+        return r
+    }
+
+    static func sampleHistory() -> [VoiceProfileResult] {
+        let base = sampleResult()
+        return (0..<4).map { i in
+            var r = base
+            r.id = UUID()
+            r.date = Calendar.current.date(byAdding: .month, value: -(3 - i), to: Date())!
+            r.lowestMidi = (base.lowestMidi ?? 43) + Double(3 - i) * 0.7
+            r.highestMidi = (base.highestMidi ?? 67) - Double(3 - i) * 1.0
+            r.highestTotalMidi = (base.highestTotalMidi ?? 73) - Double(3 - i) * 1.2
+            r.stabilityScore = 70 + i * 7
+            return r
+        }
+    }
+
+    /// Melodia sintetica per animare l'interfaccia senza microfono.
+    static func demoMidi(at t: Double) -> Double? {
+        let phrase = t.truncatingRemainder(dividingBy: 8)
+        if phrase > 7.2 { return nil }                       // respiro
+        let notes: [Double] = [53, 55, 57, 58, 60, 58, 57, 55, 53]
+        let idx = min(notes.count - 1, Int(phrase / 0.8))
+        let vibrato = 0.18 * sin(2 * .pi * 5.4 * t) * min(1, (phrase.truncatingRemainder(dividingBy: 0.8)) * 3)
+        return notes[idx] + vibrato + 0.12   // leggermente crescente
+    }
+
+    /// Salva il contenuto della finestra principale in PNG (senza permessi di registrazione schermo).
+    @MainActor
+    static func snapshot(to path: String) {
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
+              let view = window.contentView?.superview ?? window.contentView else { return }
+        let bounds = view.bounds
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        view.cacheDisplay(in: bounds, to: rep)
+        if let data = rep.representation(using: .png, properties: [:]) {
+            try? data.write(to: URL(fileURLWithPath: path))
+        }
+    }
+}
