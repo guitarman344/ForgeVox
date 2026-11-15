@@ -8,6 +8,32 @@ App nativa per macOS (SwiftUI) che ascolta la tua voce dal microfono, rileva la 
 
 ## Cosa fa
 
+### Versione 0.4: pronuncia inglese per italiani
+
+![Pronuncia inglese](docs/screens/pronuncia.png)
+
+- **Il tuo testo**: incolli il testo di un tuo brano o qualunque frase in inglese. Il testo resta sul tuo Mac: l'app non contiene né scarica testi.
+- **Punti delicati prima ancora di cantare**: ogni parola con suoni difficili per chi parla italiano è sottolineata. Tocchi la parola e vedi la trascrizione IPA, l'esempio audio (normale e lento, voce inglese del Mac) e cosa curare. Gli errori controllati:
+  - TH sordo e sonoro
+  - H aspirata
+  - vocali brevi e lunghe (ship/sheep, full/fool)
+  - vocale neutra /ə/
+  - /æ/ (bad/bed) e /ʌ/ (love, but)
+  - R inglese
+  - vocale aggiunta in fondo ("I'm-a")
+  - consonanti finali
+  - NG senza G
+  - lettere mute (know, light)
+  - S sonora
+  - finale -ed
+- **Leggi o canta una riga**: il riconoscimento vocale del Mac, **solo in locale**, ascolta cosa capirebbe un madrelingua. Ogni parola diventa verde, gialla o rossa. Se una parola esce come un'altra ("think" → "sink"), l'app ti dice quale suono è cambiato e come correggerlo.
+- **Parlato o cantato**: nel canto le vocali modificate per stile (ship → sheep, I → Ah) pesano meno.
+- **Riepilogo** degli errori più frequenti sul testo.
+
+Limite onesto: il riconoscimento capisce parole, non singoli suoni. Se una parola esce giusta è comprensibile, non per forza perfetta. Il giudizio è indicativo.
+
+![Registrazione di una riga](docs/screens/pronunciarec.png)
+
 ### Versione 0.3: analisi dei brani e metronomo
 
 **Aggiornamento 0.3.1**: la voce di ogni tentativo viene registrata e si **riascolta sopra la base** dal resoconto, con volumi separati per voce e base. Toccando il grafico si riparte da quel punto. Ora si può anche **tarare il ritardo audio**: l'app suona 12 clic e misura quando arrivano al microfono, direttamente dalle casse oppure battendo le mani a tempo in cuffia. Il valore misurato si usa per giudicare gli attacchi e per allineare la voce registrata alla base.
@@ -84,12 +110,14 @@ Sources/
   VoiceCore/            logica pura, senza interfaccia (riusabile su iOS)
     YinDetector.swift   rilevamento della nota (YIN + vDSP) e PitchTracker
     ProfileAnalysis.swift  estensione, tessitura, passaggio, stabilità, classificazione
+    Pronunciation.swift fonemi e IPA (CMUdict), errori tipici degli italiani, confronto testo atteso / riconosciuto
     Latency.swift       taratura del ritardo audio: attacchi dei clic e confronto
     SongAnalysis.swift  MIDI, melodia dall'audio, BPM, tonalità, valutazione dei brani, trasporto, tap tempo, metronomo
     Exercises.swift     esercizi, adattamento all'estensione, valutazione nota per nota, consigli, serie di giorni
     Music.swift         note, MIDI, Hz, cent
   CoachingVocale/       app SwiftUI per macOS
     Audio/              Core Audio (dispositivi), AVAudioEngine (cattura), modello live, pianoforte guida, riproduzione dei brani, metronomo
+    Pronunciation/      archivio dei testi, riconoscimento vocale locale, sessione di registrazione, esempi audio
     Songs/              archivio dei brani, importazione e analisi, sessione di canto
     Test/               test in 4 fasi, sessione di riscaldamento, archivi di profili ed esercizi
     Views/              tema, barra laterale, orb, grafico, schede, risultati, progressi
@@ -109,7 +137,7 @@ Test del motore con voci sintetiche (note da E2 a C6, profili di baritono e sopr
 swift run -c release VoiceCoreSelfTest
 ```
 
-Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `soon`, `warmup`, `warmuprun`, `warmupdone`, `songsempty`, `songs`, `songrun`, `songreport`, `latency`, `metronome`):
+Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `soon`, `warmup`, `warmuprun`, `warmupdone`, `songsempty`, `songs`, `songrun`, `songreport`, `latency`, `metronome`, `pronunciaempty`, `pronuncia`, `pronunciarec`):
 
 ```bash
 VOXFORGE_DEMO=result build/VoxForge.app/Contents/MacOS/CoachingVocale
@@ -147,6 +175,9 @@ I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.
 - **Melodia dall'audio**: si apre una nota nuova quando la voce si sposta di oltre 0,7 semitoni per almeno 3 fotogrammi, così il vibrato non spezza le note.
 - **Valutazione dei brani**: per l'intonazione si cerca il ritardo della voce (tra -0,1 e +0,4 s) che rende il brano più intonato. Per il tempo le note cantate vengono allineate a quelle del brano con la programmazione dinamica, ammettendo note saltate o in più, e lo scarto d'attacco si misura al netto della latenza della catena audio: quella misurata con la taratura oppure, se non è stata fatta, una stima (metà della finestra di analisi più 4 ms). Senza taratura il tempo resta indicativo.
 - **Taratura**: 12 clic a 100 BPM. Gli attacchi si cercano nell'energia del segnale a blocchi da 1 ms (salita di almeno 8 dB rispetto ai 25 ms precedenti); per ogni clic si prende l'attacco più vicino alla mediana, e il ritardo è la mediana degli scarti. La misura è affidabile con almeno metà dei clic sentiti e una dispersione entro ±25 ms. I campioni grezzi usano la stessa scala di tempo dei fotogrammi di nota, quindi il valore corregge esattamente lo sfasamento della valutazione.
+
+- **Pronuncia**: il dizionario è CMUdict (Carnegie Mellon University, licenza BSD, `Support/CMUDICT-LICENSE`), circa 126.000 parole con la pronuncia in ARPAbet, convertita in IPA. Il riconoscimento usa `SFSpeechRecognizer` in inglese (Stati Uniti) con `requiresOnDeviceRecognition`, quindi l'audio non lascia il Mac. Il testo atteso e quello riconosciuto si allineano parola per parola con la programmazione dinamica, usando come costo la distanza fonetica. Per ogni parola sbagliata si allineano i fonemi, e le differenze vengono tradotte negli errori tipici: TH → T/D/S/F, H caduta, IY ↔ IH, AE → EH, vocale aggiunta e così via. Se la parola capita è troppo diversa, l'app non inventa una diagnosi.
+- **Prototipo di misura** (`VOXFORGE_PRONTEST=report.txt`, vedi [docs/prototipo-pronuncia.txt](docs/prototipo-pronuncia.txt)): le stesse 10 frasi lette dalla voce inglese Samantha ottengono una media del 94%; lette dalla voce italiana Alice ottengono il 58%. Il riconoscitore ha colto per esempio "three" → "to" (TH) e "love" → "flow" (/ʌ/). Sono voci sintetiche: la taratura vera va fatta sulla voce cantata reale.
 
 ## Avvertenze
 

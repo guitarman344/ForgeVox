@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceCore
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case profile, history, warmup, songs, karaoke, metronome
+    case profile, history, warmup, songs, pronunciation, karaoke, metronome
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -10,6 +10,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .history: return "Progressi"
         case .warmup: return "Riscaldamento"
         case .songs: return "Analisi brani"
+        case .pronunciation: return "Pronuncia inglese"
         case .karaoke: return "Cover e karaoke"
         case .metronome: return "Metronomo"
         }
@@ -20,6 +21,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .history: return "chart.line.uptrend.xyaxis"
         case .warmup: return "flame"
         case .songs: return "music.note.list"
+        case .pronunciation: return "character.bubble"
         case .karaoke: return "music.mic"
         case .metronome: return "metronome"
         }
@@ -42,6 +44,8 @@ struct ContentView: View {
     @EnvironmentObject var songs: SongLibrary
     @EnvironmentObject var singer: SongSession
     @EnvironmentObject var metro: MetronomeEngine
+    @EnvironmentObject var pstore: PronunciationStore
+    @EnvironmentObject var pron: PronunciationSession
     @StateObject private var ui = UIState()
 
     var body: some View {
@@ -59,6 +63,7 @@ struct ContentView: View {
                     case .warmup: WarmupScreen()
                     case .songs: SongsScreen()
                     case .metronome: MetronomeScreen()
+                    case .pronunciation: PronunciationScreen()
                     default: ComingSoonScreen(section: ui.section)
                     }
                 }
@@ -74,6 +79,7 @@ struct ContentView: View {
             if new != .warmup, warmup.running { warmup.stop() }
             if new != .songs, singer.running { singer.cancel() }
             if new != .songs { singer.stopReview() }
+            if new != .pronunciation { pron.cancel() }
         }
         // un solo suono alla volta: il metronomo si ferma quando parte un esercizio o un brano
         .onChange(of: singer.running) { _, on in if on { metro.stop() } }
@@ -88,7 +94,11 @@ struct ContentView: View {
         warmup.onRecord = { [weak wstore] in wstore?.add($0) }
         singer.onAttempt = { [weak songs] a, id in songs?.addAttempt(a, to: id) }
         singer.recorder = audio.recorder
-        audio.frameListener = { [weak session, weak warmup, weak singer] f in
+        pron.recorder = audio.recorder
+        pron.lexicon = { [weak pstore] in pstore?.lexicon }
+        pron.onReport = { [weak pstore] r, line, id in pstore?.record(r, line: line, in: id) }
+        audio.frameListener = { [weak session, weak warmup, weak singer, weak pron] f in
+            pron?.handle(f)
             session?.handle(f)
             warmup?.handle(f)
             singer?.handle(f)
@@ -97,6 +107,12 @@ struct ContentView: View {
             session?.audioRestarted()
             warmup?.audioRestarted()
             singer?.audioRestarted()
+        }
+        if let path = ProcessInfo.processInfo.environment["VOXFORGE_PRONTEST"] {
+            pstore.loadLexiconNow()
+            if let lex = pstore.lexicon { await PronTest.run(to: path, lexicon: lex) }
+            NSApp.terminate(nil)
+            return
         }
         if let scenario = DemoMode.scenario {
             audio.startDemo()
@@ -131,6 +147,16 @@ struct ContentView: View {
                 if scenario == "latency" { singer.calibrate(); singer.showCalibration = true }
                 if scenario == "songrun" { singer.startDemoRun(list[0], at: 17.2) }
                 if scenario == "songreport", let a = list[0].attempts.last { singer.show(a, of: list[0]); singer.playReview(from: 6.0) }
+            case "pronunciaempty":
+                pstore.useDemo([]); ui.section = .pronunciation
+            case "pronuncia", "pronunciarec":
+                pstore.loadLexiconNow()
+                var t = LyricText(title: "Silver Haze (mio inedito)", text: PronunciationSession.demoText)
+                if let lex = pstore.lexicon { t.results = PronunciationSession.demoResults(lex) }
+                pstore.useDemo([t, LyricText(title: "Frasi di riscaldamento", text: "Think of three things\nHold your breath and let it go")])
+                ui.section = .pronunciation
+                if scenario == "pronuncia" { pron.selection = ("Through the thin and silver haze", 2) }
+                else { pron.selection = ("I hear the rhythm of your heart", 3); pron.showDemoRecording("And I'm still dreaming of the start") }
             case "metronome":
                 songs.useDemo(DemoMode.sampleSongs())
                 metro.showDemo(bpm: 96)
@@ -168,7 +194,7 @@ struct Sidebar: View {
             sectionLabel("Allenamento")
             ForEach([AppSection.profile, .warmup, .history]) { item($0) }
             sectionLabel("Brani").padding(.top, 14)
-            ForEach([AppSection.songs, .metronome]) { item($0) }
+            ForEach([AppSection.songs, .pronunciation, .metronome]) { item($0) }
             sectionLabel("In arrivo").padding(.top, 14)
             ForEach([AppSection.karaoke]) { item($0) }
 

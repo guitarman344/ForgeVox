@@ -406,5 +406,45 @@ check(hand.map { abs($0.latency - 0.09) < 0.012 && $0.matched == 12 } ?? false,
 check(LatencyCalibrator.measure(clicks: calClicks, onsets: LatencyCalibrator.onsets([Float](repeating: 0, count: Int(8 * sr)), sampleRate: sr)) == nil,
       "Taratura senza suono → nessuna misura")
 
+// pronuncia inglese: dizionario CMUdict, errori tipici, confronto con il riconosciuto
+if let dictText = try? String(contentsOfFile: "Support/cmudict.dict", encoding: .utf8) {
+    let lex = Lexicon(text: dictText)
+    check(lex.count > 120_000, "Dizionario di pronuncia caricato (\(lex.count) parole)")
+    let ipaThink = lex.lookup("think").first?.ipa ?? "", ipaAbout = lex.lookup("about").first?.ipa ?? ""
+    check(ipaThink == "θɪŋk" && ipaAbout == "əˈbaʊt", "IPA: think = /\(ipaThink)/, about = /\(ipaAbout)/")
+    func kinds(_ w: String) -> Set<Pitfall> { Set(PitfallAnalyzer.analyze(word: w, pron: lex.lookup(w)[0]).map(\.kind)) }
+    let expect: [(String, Pitfall)] = [("think", .th), ("the", .th), ("heart", .h), ("ship", .shortLong), ("bad", .ae), ("love", .strut),
+                                       ("i'm", .addedVowel), ("world", .finalConsonant), ("singing", .ng), ("know", .silent), ("light", .silent),
+                                       ("walked", .ed), ("about", .schwa), ("is", .voicing)]
+    let missing = expect.filter { !kinds($0.0).contains($0.1) }.map { "\($0.0)→\($0.1)" }
+    check(missing.isEmpty, "Punti delicati riconosciuti su 14 parole tipiche\(missing.isEmpty ? "" : " — mancano: \(missing)")")
+    check(!kinds("house").contains(.th) && !kinds("sing").contains(.h), "Nessun falso allarme su house/sing")
+    func run(_ line: String, _ heard: String, sung: Bool = false) -> LineReport {
+        PronunciationScorer.score(expected: Lyrics.words(line), heard: heard.split(separator: " ").map { HeardWord(text: String($0)) }, lexicon: lex, sung: sung)
+    }
+    let perfect = run("I think of you, my heart!", "i think of you my heart")
+    check(perfect.score == 100 && perfect.words.allSatisfy { $0.grade == .good }, "Riga pronunciata bene → 100%")
+    let th = run("I think of you", "i sink of you")
+    check(th.words[1].grade == .wrong && th.words[1].issues.first?.kind == .th, "\"think\" capito \"sink\" → errore sul TH (\(th.words[1].issues.first?.text ?? "—"))")
+    let hh = run("in my heart", "in my art")
+    check(hh.words[2].issues.contains { $0.kind == .h }, "\"heart\" capito \"art\" → H aspirata mancante")
+    let ae = run("so bad", "so bed")
+    check(ae.words[1].issues.contains { $0.kind == .ae } && ae.words[1].grade == .wrong, "\"bad\" capito \"bed\" → vocale /æ/")
+    let shipSpoken = run("on a ship", "on a sheep"), shipSung = run("on a ship", "on a sheep", sung: true)
+    check(shipSpoken.words[2].grade == .wrong && shipSung.words[2].grade == .unclear, "ship→sheep: errore nel parlato, tollerato nel canto")
+    let added = run("I'm gonna stay", "i'm a gonna stay")
+    check(added.words[0].issues.contains { $0.kind == .addedVowel } && added.words[1].grade == .good, "\"I'm a gonna\" → vocale aggiunta dopo I'm")
+    let far = run("my heart is beating", "my but is beating")
+    check(far.words[1].grade == .wrong && far.words[1].issues.count == 1 && far.words[1].issues[0].kind == nil, "Parola capita molto diversa (heart→but): nessuna diagnosi inventata")
+    let miss = run("hold me tight tonight", "hold me tonight")
+    check(miss.words[2].grade == .missed && miss.words[3].grade == .good && miss.score == 75, "Parola saltata segnata, le altre giuste (\(miss.score)%)")
+    let sum = PronunciationScorer.summary([th, hh, ae, run("the end", "de end")])
+    check(sum.first?.kind == .th && sum.first?.count == 2, "Riepilogo: l'errore più frequente è il TH")
+    check(Lyrics.lines("[Chorus]\nHello there\n\n  Goodbye  ") == ["Hello there", "Goodbye"] && Lyrics.normalize("“Dreamin’,") == "dreamin'"
+          && lex.lookup("dreamin'").first?.phones.last?.symbol == "NG", "Testo: righe, punteggiatura e forme come dreamin'")
+} else {
+    check(false, "Support/cmudict.dict non trovato (lancia i test dalla cartella del progetto)")
+}
+
 print(failures == 0 ? "\nTutti i test superati." : "\n\(failures) test falliti.")
 exit(failures == 0 ? 0 : 1)

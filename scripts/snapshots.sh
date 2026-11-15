@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 OUT="${1:-docs/screens}"
 mkdir -p "$OUT"
 BIN="build/VoxForge.app/Contents/MacOS/CoachingVocale"
-for s in ${SCENARIOS:-welcome comfortable phase result history soon warmup warmuprun warmupdone songsempty songs songrun songreport latency metronome}; do
+for s in ${SCENARIOS:-welcome comfortable phase result history soon warmup warmuprun warmupdone songsempty songs songrun songreport latency metronome pronunciaempty pronuncia pronunciarec}; do
   VOXFORGE_DEMO=$s VOXFORGE_SNAPSHOT="$PWD/$OUT/$s.png" "$BIN" >/dev/null 2>&1 || true
   echo "$OUT/$s.png"
 done

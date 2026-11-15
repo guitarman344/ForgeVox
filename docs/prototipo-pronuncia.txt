@@ -1,0 +1,58 @@
+Prototipo pronuncia VoxForge — 2026-11-15 19:18:35 +0000
+
+== Inglese (Samantha, en-US) ==
+100%  I think of you through the night
+      capito: i think of you through the night
+100%  My heart is beating in the dark
+      capito: my heart is beating in the dark
+100%  Hold me tight and never let go
+      capito: hold me tight and never let go
+100%  We walked along the empty bay
+      capito: we walked along the empty bay
+ 77%  She sails across the shining sea
+      capito: she sail across the shining sea
+      sails→sail[Consonante finale]  across→across[]
+100%  I'm singing for the lonely ones
+      capito: i'm singing for the lonely ones
+ 71%  Three thousand thoughts are in my head
+      capito: thoughts are in my head
+      three→∅[]  thousand→∅[]
+100%  The fool is full of love tonight
+      capito: the fool is full of love tonight
+100%  I hear the rhythm of the rain
+      capito: i hear the rhythm of the rain
+100%  You know the light will find a way
+      capito: you know the light will find a way
+Media: 94% su 10 frasi. Errori più frequenti: Consonante finale ×1
+
+== Italiana (Alice, it-IT) che legge inglese ==
+100%  I think of you through the night
+      capito: i think of you through the night
+ 31%  My heart is beating in the dark
+      capito: majority but i think in the dark
+      my→majority[]  heart→but[]  is→i[Consonante finale]  beating→think[]  in→in[]  the→the[]
+ 66%  Hold me tight and never let go
+      capito: hold me tight and never let go
+      hold→hold[]  tight→tight[]  and→and[]  never→never[]  let→let[]  go→go[]
+ 10%  We walked along the empty bay
+      capito: long day
+      we→∅[]  walked→∅[]  along→long[]  the→∅[]  empty→∅[]  bay→day[]
+ 60%  She sails across the shining sea
+      capito: she said he left us with the shining sea
+      sails→said[]  across→us[]  the→the[]
+ 77%  I'm singing for the lonely ones
+      capito: i am sending for the lonely ones
+      i'm→am[]  singing→sending[]
+ 23%  Three thousand thoughts are in my head
+      capito: to my head
+      three→to[TH,Vocale breve o lunga]  thousand→∅[]  thoughts→∅[]  are→∅[]  in→∅[]  my→my[]
+ 74%  The fool is full of love tonight
+      capito: the fool is full of flow tonight
+      of→of[]  love→flow[Vocale /ʌ/,Consonante finale]  tonight→tonight[]
+ 60%  I hear the rhythm of the rain
+      capito: the rhythm of the rain
+      i→∅[]  hear→∅[]  the→the[]  rhythm→rhythm[]
+ 80%  You know the light will find a way
+      capito: you know the light we'll find a way
+      will→we'll[]  find→find[]  a→a[]  way→way[]
+Media: 58% su 10 frasi. Errori più frequenti: Consonante finale ×2, TH ×1, Vocale /ʌ/ ×1, Vocale breve o lunga ×1

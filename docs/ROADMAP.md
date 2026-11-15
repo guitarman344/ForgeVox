@@ -25,7 +25,7 @@ Progetto iniziale:
 
 Tecnica: riusa VoiceCore. Va aggiunta solo la sintesi audio e la valutazione nota per nota (percentuale di tempo intonato, attacco, tenuta).
 
-## v0.3 — Analisi dei brani (intonazione e timing) ✅ (questa versione)
+## v0.3 — Analisi dei brani (intonazione e timing) ✅
 
 Fatto: importazione di base e guida (MIDI o audio), BPM e tonalità automatici, canto in cuffia con conteggio a tempo, una frase alla volta, intonazione e attacchi nota per nota (allineamento con programmazione dinamica al posto del DTW puro), resoconto con grafico, frasi e consigli, confronto con la tua estensione e trasporto consigliato, metronomo con tap tempo. Nella 0.3.1: registrazione della voce con riascolto sopra la base, taratura del ritardo audio con 12 clic. **Manca:** provare la taratura sulla Scarlett vera e il canto con basi reali per confermare BPM e attacchi.
 
@@ -38,7 +38,22 @@ Progetto iniziale:
 - **Report**: grafico della melodia con la voce sovrapposta e le note colorate (verde, giallo, rosso).
 - **Metronomo intelligente**: BPM rilevati in automatico dalla base, conteggio iniziale e tap tempo.
 
-## v0.4 — Pronuncia inglese per italiani ⭐ (il punto che distingue l'app)
+## v0.4 — Pronuncia inglese per italiani ⭐ ✅ (questa versione)
+
+Fatto:
+- Testo dell'utente.
+- Analisi preventiva parola per parola, con 13 errori tipici, IPA da CMUdict ed esempio audio con le voci di sistema.
+- Riconoscimento locale con SFSpeechRecognizer (al posto di whisper.cpp: è già nel Mac, senza modelli da scaricare).
+- Allineamento di parole e fonemi con diagnosi degli errori, modalità parlato/cantato, riepilogo.
+- Prototipo di misura con voci sintetiche: 94% per la voce inglese, 58% per quella italiana.
+
+**Manca:**
+- L'allineamento forzato a livello di fonema sull'audio: oggi la diagnosi passa dalle parole riconosciute.
+- La prova su 10 frasi cantate dalla voce vera, per tarare tolleranze e modalità canto.
+- Il canto della riga sopra la base del brano.
+
+Progetto iniziale:
+
 
 - **Testo del brano** fornito dall'utente: l'app non distribuisce testi protetti.
 - **Allineamento** di parole e fonemi sulla voce cantata, con un riconoscimento vocale locale (whisper.cpp o WhisperKit sul Mac, quindi senza cloud) più un allineamento forzato a livello di fonema.
@@ -86,7 +101,7 @@ Tecnica: è il pezzo più rischioso. Prima di costruire l'interfaccia conviene u
 | Yousician / Simply Sing | parziale | parziale | ✅ (catalogo loro) | — | — |
 | Smule | — | — | punteggio | — | — |
 | Moises | — | — | — | — | ✅ |
-| **VoxForge** | ✅ | ✅ (v0.2) | ✅ sui tuoi file | ✅ (v0.4) | ✅ (v0.5) |
+| **VoxForge** | ✅ | ✅ (v0.2) | ✅ sui tuoi file (v0.3) | ✅ (v0.4) | ✅ (v0.5) |
 
 ## Nome
 
