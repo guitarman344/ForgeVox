@@ -24,7 +24,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .metronome: return "metronome"
         }
     }
-    var available: Bool { self == .profile || self == .history }
+    var available: Bool { self == .profile || self == .history || self == .warmup }
 }
 
 /// Stato dell'interfaccia (al posto di @State, che con i soli Command Line Tools non compila).
@@ -37,6 +37,8 @@ struct ContentView: View {
     @EnvironmentObject var audio: LiveAudioModel
     @EnvironmentObject var session: VoiceTestSession
     @EnvironmentObject var store: ProfileStore
+    @EnvironmentObject var warmup: WarmupSession
+    @EnvironmentObject var wstore: WarmupStore
     @StateObject private var ui = UIState()
 
     var body: some View {
@@ -51,6 +53,7 @@ struct ContentView: View {
                     switch ui.section {
                     case .profile: ProfileScreen()
                     case .history: HistoryScreen()
+                    case .warmup: WarmupScreen()
                     default: ComingSoonScreen(section: ui.section)
                     }
                 }
@@ -62,12 +65,22 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
         .task { await setup() }
+        .onChange(of: ui.section) { _, new in
+            if new != .warmup, warmup.running { warmup.stop() }
+        }
     }
 
     private func setup() async {
         session.onResult = { store.add($0) }
-        audio.frameListener = { [weak session] f in session?.handle(f) }
-        audio.onRestart = { [weak session] in session?.audioRestarted() }
+        warmup.onRecord = { [weak wstore] in wstore?.add($0) }
+        audio.frameListener = { [weak session, weak warmup] f in
+            session?.handle(f)
+            warmup?.handle(f)
+        }
+        audio.onRestart = { [weak session, weak warmup] in
+            session?.audioRestarted()
+            warmup?.audioRestarted()
+        }
         if let scenario = DemoMode.scenario {
             audio.startDemo()
             switch scenario {
@@ -81,6 +94,13 @@ struct ContentView: View {
                 store.useDemo(DemoMode.sampleHistory()); ui.section = .history
             case "soon":
                 ui.section = .songs
+            case "warmup", "warmuprun", "warmupdone":
+                store.useDemo(DemoMode.sampleHistory())
+                wstore.useDemo(DemoMode.sampleWarmups())
+                ui.section = .warmup
+                let r = store.profiles.last.flatMap(SafeRange.init(profile:)) ?? .fallback(.male)
+                if scenario == "warmuprun" { warmup.startDemoRun(range: r) }
+                if scenario == "warmupdone" { warmup.showDemoSummary(range: r) }
             default: break
             }
             if let path = DemoMode.snapshotPath {
@@ -105,9 +125,9 @@ struct Sidebar: View {
             Logo().padding(.horizontal, 18).padding(.top, 34).padding(.bottom, 26)
 
             sectionLabel("Allenamento")
-            ForEach([AppSection.profile, .history]) { item($0) }
+            ForEach([AppSection.profile, .warmup, .history]) { item($0) }
             sectionLabel("In arrivo").padding(.top, 14)
-            ForEach([AppSection.warmup, .songs, .karaoke, .metronome]) { item($0) }
+            ForEach([AppSection.songs, .karaoke, .metronome]) { item($0) }
 
             Spacer(minLength: 12)
             InputCard().padding(12)

@@ -6,7 +6,20 @@ App nativa per macOS (SwiftUI) che ascolta la tua voce dal microfono, rileva la 
 
 ![Profilo vocale](docs/screens/welcome.png)
 
-## Cosa fa la versione 0.1
+## Cosa fa
+
+### Versione 0.2: riscaldamento
+
+![Riscaldamento](docs/screens/warmuprun.png)
+
+- **7 esercizi**: trillo labiale, "ng" a bocca chiusa, sirena di quinta su "u", scala di 5 note, arpeggio 1-3-5-8, scala d'ottava, note tenute.
+- **Adattati alla tua estensione**: ogni esercizio parte 3 semitoni sotto la nota comoda del profilo, sale a semitoni senza mai superare l'acuto in voce piena meno 2 semitoni (e il grave più 1), poi ridiscende. Senza profilo usa un'estensione prudente.
+- **Pianoforte guida** con il banco General MIDI incluso in macOS. **Senza cuffie** si fa domanda e risposta: prima ascolti, poi ripeti, e mentre suona la guida il microfono viene ignorato. **Con le cuffie** la guida suona insieme a te. Velocità lenta o normale, volume regolabile.
+- **Valutazione nota per nota**: la voce sul grafico diventa verde, gialla o rossa secondo l'intonazione; per ogni ripetizione la percentuale di tempo intonato, con il ritardo della voce compensato in automatico.
+- **Routine giornaliera** di circa 8–10 minuti e **serie di giorni consecutivi** con la settimana in vista.
+- **Esercizi mirati**: dagli esercizi degli ultimi 30 giorni l'app riconosce se cali o cresci sugli acuti o sui gravi e qual è la zona meno precisa, e aggiunge alla routine note tenute in quella zona.
+
+### Versione 0.1: profilo vocale
 
 - **Accordatore vocale in tempo reale**: nota, nome italiano, Hz e scarto in cent dentro un "orb" animato, più il grafico dell'intonazione degli ultimi 10 secondi con la tastiera come asse.
 - **Test del profilo vocale in 4 fasi** (circa 2 minuti):
@@ -51,10 +64,11 @@ Sources/
   VoiceCore/            logica pura, senza interfaccia (riusabile su iOS)
     YinDetector.swift   rilevamento della nota (YIN + vDSP) e PitchTracker
     ProfileAnalysis.swift  estensione, tessitura, passaggio, stabilità, classificazione
+    Exercises.swift     esercizi, adattamento all'estensione, valutazione nota per nota, consigli, serie di giorni
     Music.swift         note, MIDI, Hz, cent
   CoachingVocale/       app SwiftUI per macOS
-    Audio/              Core Audio (dispositivi), AVAudioEngine (cattura), modello live
-    Test/               sessione del test in 4 fasi, archivio dei profili
+    Audio/              Core Audio (dispositivi), AVAudioEngine (cattura), modello live, pianoforte guida
+    Test/               test in 4 fasi, sessione di riscaldamento, archivi di profili ed esercizi
     Views/              tema, barra laterale, orb, grafico, schede, risultati, progressi
     Debug/DemoMode.swift  modalità demo e istantanee senza microfono
   VoiceCoreSelfTest/    test con voci sintetiche
@@ -72,7 +86,7 @@ Test del motore con voci sintetiche (note da E2 a C6, profili di baritono e sopr
 swift run -c release VoiceCoreSelfTest
 ```
 
-Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `soon`):
+Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `soon`, `warmup`, `warmuprun`, `warmupdone`):
 
 ```bash
 VOXFORGE_DEMO=result build/VoxForge.app/Contents/MacOS/CoachingVocale
@@ -90,7 +104,7 @@ Rigenera gli screenshot in `docs/screens`:
 ./scripts/snapshots.sh
 ```
 
-I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.json`.
+I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.json`, gli esercizi di riscaldamento in `riscaldamento.json` nella stessa cartella.
 
 ## Note tecniche
 
@@ -103,6 +117,8 @@ I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.
 - **Passaggio**: un salto brusco nella sirena (≥ 1,2 semitoni in ≤ 0,12 s) con intonazione stabile prima e dopo. Se le sirene sono più d'una, vince la zona in cui il salto si ripete. Se non c'è salto, si mostra il valore tipico del tipo di voce e lo si dichiara.
 - **Classificazione**: confronto con estensioni e zone comode di riferimento per cantanti non professionisti, convertito in probabilità. È indicativa per scelta.
 - La convenzione delle ottave è quella scientifica: C4 = Do centrale, A4 = 440 Hz.
+
+- **Valutazione degli esercizi**: per ogni nota si ignorano attacco (20%) e coda (10%); conta la quota di fotogrammi entro la tolleranza (25–50 cent secondo l'esercizio), con gli errori d'ottava ripiegati. Il ritardo della voce (tra -0,15 e +0,45 s) si stima cercando quello che rende la ripetizione più intonata.
 
 ## Avvertenze
 

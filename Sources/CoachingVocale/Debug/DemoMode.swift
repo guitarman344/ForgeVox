@@ -53,6 +53,25 @@ enum DemoMode {
         }
     }
 
+    /// Riscaldamenti d'esempio degli ultimi giorni (acuti un po' calanti, per mostrare i consigli).
+    static func sampleWarmups() -> [WarmupRecord] {
+        let r = SafeRange(profile: sampleResult()) ?? .fallback(.male)
+        let cal = Calendar.current
+        return [0, 1, 2, 3, 5].flatMap { day -> [WarmupRecord] in
+            [ExerciseLibrary.fiveNote, ExerciseLibrary.arpeggio].map { ex in
+                let reps = ExercisePlanner.roots(for: ex, range: r).map { root in
+                    RepScore(root: root, notes: ex.targets(root: root).map { t in
+                        let high = t.midi > r.high - 4
+                        return NoteScore(midi: t.midi, inTune: high ? 0.45 : 0.9, cents: high ? -24 : 4, voiced: 1)
+                    }, lag: 0.16)
+                }
+                let avg = reps.map(\.score).reduce(0, +) / max(1, reps.count)
+                return WarmupRecord(date: cal.date(byAdding: .day, value: -day, to: Date())!.addingTimeInterval(-600),
+                                    exerciseID: ex.id, exerciseName: ex.name, score: avg, reps: reps)
+            }
+        }
+    }
+
     /// Melodia sintetica per animare l'interfaccia senza microfono.
     static func demoMidi(at t: Double) -> Double? {
         let phrase = t.truncatingRemainder(dividingBy: 8)

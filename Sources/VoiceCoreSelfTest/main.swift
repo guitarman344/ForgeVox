@@ -169,5 +169,55 @@ tb += 0.25
 while tb < 3.5 { breathSiren.append(PitchSample(t: tb, midi: 61 + 4 * (tb - 1.75), confidence: 0.95)); tb += 0.0107 }
 check(ProfileAnalyzer.detectPassaggio(siren: breathSiren, low: 45, high: 72) == nil, "Respiro tra due sirene non scambiato per passaggio")
 
+// ===== v0.2 Riscaldamento =====
+let bariRange = SafeRange(low: 44, high: 63, comfort: 51)
+var allInside = true
+for ex in ExerciseLibrary.all {
+    let rs = ExercisePlanner.roots(for: ex, range: bariRange)
+    if rs.isEmpty || rs.contains(where: { $0 + ex.minOffset < bariRange.low || $0 + ex.maxOffset > bariRange.high }) { allInside = false }
+}
+check(allInside, "Esercizi: tutte le ripetizioni restano nell'estensione sicura")
+let narrow = ExercisePlanner.roots(for: ExerciseLibrary.octaveScale, range: SafeRange(low: 50, high: 58, comfort: 54))
+check(narrow.count == 1, "Estensione stretta: l'ottava ha comunque una ripetizione (\(narrow))")
+let arp = ExercisePlanner.roots(for: ExerciseLibrary.arpeggio, range: bariRange)
+check(arp.first == 48 && arp.max()! == 51 && arp.last == 48, "Arpeggio: parte da 3 sotto la comoda, sale finché c'è spazio e ridiscende (\(arp))")
+
+func sung(_ targets: [TargetNote], lag: Double, cents: Double, octave: Int = 0, gap: Bool = false) -> [PitchSample] {
+    var out: [PitchSample] = []
+    var t = 0.0
+    let end = targets.last!.end + 0.6
+    while t < end {
+        if let n = targets.first(where: { t - lag >= $0.start && t - lag < $0.end }), !(gap && n.midi == targets[2].midi) {
+            out.append(PitchSample(t: t, midi: Double(n.midi + 12 * octave) + cents / 100 + 0.05 * sin(t * 30), confidence: 0.95))
+        }
+        t += 0.0107
+    }
+    return out
+}
+let tg = ExerciseLibrary.fiveNote.targets(root: 50)
+let perfect = ExerciseScorer.score(targets: tg, samples: sung(tg, lag: 0.21, cents: 0), tolerance: 30, root: 50)
+check(perfect.score >= 90 && abs(perfect.lag - 0.21) < 0.05, "Scala cantata giusta con 0,21 s di ritardo → \(perfect.score)% (ritardo stimato \(String(format: "%.2f", perfect.lag)) s)")
+let flat = ExerciseScorer.score(targets: tg, samples: sung(tg, lag: 0.1, cents: -45), tolerance: 30, root: 50)
+check(flat.score < 15 && abs((flat.notes[4].cents ?? 0) + 45) < 8, "Scala calante di 45 cent → \(flat.score)%, scarto \(Int(flat.notes[4].cents ?? 0)) cent")
+let octUp = ExerciseScorer.score(targets: tg, samples: sung(tg, lag: 0.1, cents: 5, octave: 1), tolerance: 30, root: 50)
+check(octUp.score >= 90, "Scala un'ottava sopra conta come intonata (\(octUp.score)%)")
+let holes = ExerciseScorer.score(targets: tg, samples: sung(tg, lag: 0.1, cents: 0, gap: true), tolerance: 30, root: 50)
+check(holes.notes[2].voiced < 0.1 && holes.score < 90, "Nota saltata riconosciuta (voce \(Int(holes.notes[2].voiced * 100))%)")
+check(ExerciseScorer.score(targets: tg, samples: [], tolerance: 30, root: 50).score == 0, "Silenzio → 0%")
+
+var stats: [NoteStat] = []
+for i in 0..<30 { let m = 44 + i % 20; stats.append(NoteStat(midi: m, cents: m > 57 ? -28 : 2, inTune: m > 57 ? 0.4 : 0.9)) }
+let ins = WarmupAnalyzer.insights(stats, range: bariRange, minNotes: 4)
+check(ins.contains { $0.kind == .flatHigh }, "Tendenza a calare sugli acuti riconosciuta (\(ins.map { "\($0.kind)" }))")
+check(WarmupAnalyzer.insights(stats.map { NoteStat(midi: $0.midi, cents: 1, inTune: 0.95) }, range: bariRange, minNotes: 4).isEmpty, "Voce intonata: nessun consiglio inventato")
+
+let cal = Calendar.current
+let today = Date()
+let d = { (n: Int) in cal.date(byAdding: .day, value: -n, to: today)! }
+check(Streak.current([d(0), d(1), d(2), d(4)]) == 3, "Serie: oggi, ieri, l'altro ieri → 3 giorni")
+check(Streak.current([d(1), d(2)]) == 2, "Serie: non ancora fatto oggi → conta da ieri (2)")
+check(Streak.current([d(2), d(3)]) == 0, "Serie interrotta → 0")
+check(Streak.best([d(0), d(1), d(5), d(6), d(7)]) == 3, "Serie migliore: 3")
+
 print(failures == 0 ? "\nTutti i test superati." : "\n\(failures) test falliti.")
 exit(failures == 0 ? 0 : 1)

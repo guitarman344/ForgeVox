@@ -2,7 +2,7 @@
 
 Ogni tappa produce qualcosa che si prova subito con il proprio microfono. L'ordine segue due criteri: prima ciò che riusa il motore già pronto (rilevamento della nota e profilo), poi le funzioni che richiedono modelli più pesanti (separazione delle tracce, riconoscimento del parlato).
 
-## v0.1 — Profilo vocale ✅ (questa versione)
+## v0.1 — Profilo vocale ✅
 
 - Accordatore vocale in tempo reale, grafico dell'intonazione, selezione della Focusrite e del canale.
 - Test in 4 fasi → estensione, tessitura, passaggio, stabilità e tipo di voce probabile.
@@ -10,7 +10,12 @@ Ogni tappa produce qualcosa che si prova subito con il proprio microfono. L'ordi
 
 **Da verificare con la voce vera:** soglie di stabilità, rilevamento del passaggio (con voci allenate il salto può essere minimo) e riferimenti della classificazione. Conviene tarare tutto su 5–10 test reali, compresi voci femminili e controtenori.
 
-## v0.2 — Riscaldamento ed esercizi
+## v0.2 — Riscaldamento ed esercizi ✅ (questa versione)
+
+Fatto: libreria di 7 esercizi, adattamento all'estensione, pianoforte guida (banco GM di macOS al posto di un SoundFont), domanda e risposta senza cuffie, valutazione nota per nota, routine giornaliera, serie di giorni, esercizi mirati. **Manca:** la notifica giornaliera facoltativa (richiede la firma con Xcode) e la taratura delle tolleranze sulla voce vera.
+
+Progetto iniziale:
+
 
 - **Libreria di esercizi**: trilli labiali, sirene, SOVT (cannuccia, "ng", "u"), scale (5 note, ottava, 1-3-5-8-5-3-1) e arpeggi.
 - **Adattati all'estensione** del profilo: l'esercizio parte dalla nota comoda, sale e scende a semitoni senza superare l'estensione misurata meno un margine di sicurezza.
