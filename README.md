@@ -8,6 +8,19 @@ App nativa per macOS (SwiftUI) che ascolta la tua voce dal microfono, rileva la 
 
 ## Cosa fa
 
+### Versione 0.3: analisi dei brani e metronomo
+
+![Resoconto di un brano](docs/screens/songreport.png)
+
+- **I tuoi brani**: carichi la **tua** base (MP3, WAV, M4A, AIFF) e la traccia guida con la melodia, cioè un MIDI oppure un audio con la sola voce o lo strumento solista. I file vengono copiati solo nella cartella locale di VoxForge: l'app non contiene né scarica brani.
+- **Analisi automatica**: BPM e primo movimento ricavati dalla base, melodia letta dal MIDI (la traccia giusta viene proposta da sola, ma la puoi cambiare) o ricavata dall'audio della guida, tonalità probabile, durata e frasi.
+- **Il brano e la tua voce**: l'estensione della melodia viene confrontata con la tua estensione sicura e, se serve, ti consiglia un trasporto (per esempio "un'ottava sotto e 2 semitoni più giù").
+- **Canto in cuffia** sopra la base, con conteggio a tempo sui movimenti veri del brano. La guida è il tuo audio oppure il pianoforte che suona la melodia MIDI, con volumi separati per guida e base. Puoi cantare il brano intero o **una frase alla volta**.
+- **Resoconto**: punteggio, intonazione (scarto medio in cent, calante o crescente), tempo (attacchi in anticipo, in tempo entro ±90 ms o in ritardo), note saltate. C'è il grafico di tutto il brano con le note verdi, gialle o rosse, la voce sovrapposta e i segni sugli attacchi fuori tempo, poi il punteggio di ogni frase con il pulsante per ripeterla e i consigli. Ogni tentativo resta in archivio.
+- **Metronomo**: clic programmati al campione, da 30 a 260 BPM modificabili mentre suona. Battute in 2/4, 3/4, 4/4 e 6/8, suddivisioni in ottavi, terzine e sedicesimi, accento, tap tempo (tasto T), BPM ricavati da un file audio o dai tuoi brani.
+
+![Brani](docs/screens/songs.png)
+
 ### Versione 0.2: riscaldamento
 
 ![Riscaldamento](docs/screens/warmuprun.png)
@@ -64,10 +77,12 @@ Sources/
   VoiceCore/            logica pura, senza interfaccia (riusabile su iOS)
     YinDetector.swift   rilevamento della nota (YIN + vDSP) e PitchTracker
     ProfileAnalysis.swift  estensione, tessitura, passaggio, stabilità, classificazione
+    SongAnalysis.swift  MIDI, melodia dall'audio, BPM, tonalità, valutazione dei brani, trasporto, tap tempo, metronomo
     Exercises.swift     esercizi, adattamento all'estensione, valutazione nota per nota, consigli, serie di giorni
     Music.swift         note, MIDI, Hz, cent
   CoachingVocale/       app SwiftUI per macOS
-    Audio/              Core Audio (dispositivi), AVAudioEngine (cattura), modello live, pianoforte guida
+    Audio/              Core Audio (dispositivi), AVAudioEngine (cattura), modello live, pianoforte guida, riproduzione dei brani, metronomo
+    Songs/              archivio dei brani, importazione e analisi, sessione di canto
     Test/               test in 4 fasi, sessione di riscaldamento, archivi di profili ed esercizi
     Views/              tema, barra laterale, orb, grafico, schede, risultati, progressi
     Debug/DemoMode.swift  modalità demo e istantanee senza microfono
@@ -86,13 +101,13 @@ Test del motore con voci sintetiche (note da E2 a C6, profili di baritono e sopr
 swift run -c release VoiceCoreSelfTest
 ```
 
-Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `soon`, `warmup`, `warmuprun`, `warmupdone`):
+Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `soon`, `warmup`, `warmuprun`, `warmupdone`, `songsempty`, `songs`, `songrun`, `songreport`, `metronome`):
 
 ```bash
 VOXFORGE_DEMO=result build/VoxForge.app/Contents/MacOS/CoachingVocale
 ```
 
-Analizza una registrazione vera, per esempio un memo vocale o un bounce da Logic (note tenute, estensione, cent):
+Analizza una registrazione vera, per esempio un memo vocale o un bounce da Logic (note tenute, estensione, cent, BPM, tonalità):
 
 ```bash
 swift run -c release AnalyzeFile ~/Desktop/voce.wav 1
@@ -104,7 +119,7 @@ Rigenera gli screenshot in `docs/screens`:
 ./scripts/snapshots.sh
 ```
 
-I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.json`, gli esercizi di riscaldamento in `riscaldamento.json` nella stessa cartella.
+I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.json`, gli esercizi di riscaldamento in `riscaldamento.json` nella stessa cartella e i brani in `Brani/` (una cartella per brano con le copie dei file e i tentativi).
 
 ## Note tecniche
 
@@ -120,6 +135,10 @@ I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.
 
 - **Valutazione degli esercizi**: per ogni nota si ignorano attacco (20%) e coda (10%); conta la quota di fotogrammi entro la tolleranza (25–50 cent secondo l'esercizio), con gli errori d'ottava ripiegati. Il ritardo della voce (tra -0,15 e +0,45 s) si stima cercando quello che rende la ripetizione più intonata.
 
+- **BPM**: flusso spettrale logaritmico (FFT da 1024 punti, 100 valori al secondo), autocorrelazione pesata verso i tempi più comuni, poi affinamento di periodo e fase su tutto il brano. I casi a metà o doppio tempo restano ambigui: per questo ci sono i pulsanti ½× e 2×.
+- **Melodia dall'audio**: si apre una nota nuova quando la voce si sposta di oltre 0,7 semitoni per almeno 3 fotogrammi, così il vibrato non spezza le note.
+- **Valutazione dei brani**: per l'intonazione si cerca il ritardo della voce (tra -0,1 e +0,4 s) che rende il brano più intonato. Per il tempo le note cantate vengono allineate a quelle del brano con la programmazione dinamica, ammettendo note saltate o in più, e lo scarto d'attacco si misura al netto della latenza stimata della catena audio (latenza d'uscita più metà della finestra di analisi). Il tempo resta comunque indicativo.
+
 ## Avvertenze
 
-VoxForge è uno strumento di allenamento: non fa diagnosi e non sostituisce un insegnante di canto, un foniatra o un logopedista. L'app non distribuisce basi né testi protetti: in futuro lavorerà solo su file caricati dall'utente.
+VoxForge è uno strumento di allenamento: non fa diagnosi e non sostituisce un insegnante di canto, un foniatra o un logopedista. L'app non distribuisce basi né testi protetti: lavora solo sui file caricati dall'utente, copiati in locale.

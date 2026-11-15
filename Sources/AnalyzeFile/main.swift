@@ -22,6 +22,11 @@ do {
         }
     }
     let dur = Double(file.length) / fmt.sampleRate
+    if let (x, sr) = try? AudioMono.read(url), let t = TempoDetector.estimate(x, sampleRate: sr) {
+        print(String(format: "Tempo: %.1f BPM (primo movimento %.2f s, pulsazione %.0f%%)", t.bpm, t.firstBeat, t.confidence * 100))
+    }
+    let mel = MelodyExtractor.melody(from: samples)
+    if let k = KeyDetector.detect(mel) { print("Melodia: \(mel.count) note, tonalità probabile \(k.name)") }
     print(String(format: "File: %@ · %.1f s · %.0f Hz · canale %d", url.lastPathComponent, dur, fmt.sampleRate, ch + 1))
     let cleaned = ProfileAnalyzer.clean(samples)
     print(String(format: "Fotogrammi intonati: %d (%.1f s di voce)", samples.count, Double(samples.count) * Double(tracker.hop) / fmt.sampleRate))
@@ -33,4 +38,17 @@ do {
     }
 } catch {
     print("Errore: \(error.localizedDescription)"); exit(1)
+}
+
+enum AudioMono {
+    static func read(_ url: URL) throws -> ([Float], Double) {
+        let f = try AVAudioFile(forReading: url)
+        let fmt = f.processingFormat
+        let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(f.length))!
+        try f.read(into: buf)
+        let n = Int(buf.frameLength), ch = Int(fmt.channelCount)
+        var out = [Float](repeating: 0, count: n)
+        for c in 0..<ch { for i in 0..<n { out[i] += buf.floatChannelData![c][i] / Float(ch) } }
+        return (out, fmt.sampleRate)
+    }
 }

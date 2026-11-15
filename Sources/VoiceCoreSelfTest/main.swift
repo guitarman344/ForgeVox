@@ -219,5 +219,165 @@ check(Streak.current([d(1), d(2)]) == 2, "Serie: non ancora fatto oggi → conta
 check(Streak.current([d(2), d(3)]) == 0, "Serie interrotta → 0")
 check(Streak.best([d(0), d(1), d(5), d(6), d(7)]) == 3, "Serie migliore: 3")
 
+// ===== v0.3 Analisi dei brani e metronomo =====
+/// Scrive un MIDI formato 1: traccia 0 tempo, traccia 1 accordi (pad), traccia 2 melodia.
+func makeMidi(bpm: Double, melody: [(Int, Double, Double)], chords: Bool = true) -> Data {
+    func vlq(_ v: Int) -> [UInt8] {
+        var v = v, out: [UInt8] = [UInt8(v & 0x7F)]
+        v >>= 7
+        while v > 0 { out.insert(UInt8(v & 0x7F) | 0x80, at: 0); v >>= 7 }
+        return out
+    }
+    func chunk(_ id: String, _ body: [UInt8]) -> [UInt8] {
+        Array(id.utf8) + [UInt8(body.count >> 24 & 0xFF), UInt8(body.count >> 16 & 0xFF), UInt8(body.count >> 8 & 0xFF), UInt8(body.count & 0xFF)] + body
+    }
+    let tpq = 480
+    func track(name: String, ch: UInt8, notes: [(Int, Double, Double)]) -> [UInt8] {
+        var ev: [(Int, [UInt8])] = []
+        for (k, on, dur) in notes {
+            ev.append((Int(on * Double(tpq)), [0x90 | ch, UInt8(k), 90]))
+            ev.append((Int((on + dur) * Double(tpq)), [0x80 | ch, UInt8(k), 0]))
+        }
+        ev.sort { $0.0 < $1.0 || ($0.0 == $1.0 && $0.1[0] & 0xF0 == 0x80) }
+        var body: [UInt8] = [0x00, 0xFF, 0x03, UInt8(name.utf8.count)] + Array(name.utf8)
+        var last = 0
+        for (t, e) in ev { body += vlq(t - last) + e; last = t }
+        return body + [0x00, 0xFF, 0x2F, 0x00]
+    }
+    let us = Int(60_000_000 / bpm)
+    let t0: [UInt8] = [0x00, 0xFF, 0x51, 0x03, UInt8(us >> 16 & 0xFF), UInt8(us >> 8 & 0xFF), UInt8(us & 0xFF),
+                       0x00, 0xFF, 0x58, 0x04, 4, 2, 24, 8, 0x00, 0xFF, 0x2F, 0x00]
+    var pad: [(Int, Double, Double)] = []
+    for bar in 0..<4 { for k in [48, 52, 55] { pad.append((k, Double(bar * 4), 4)) } }
+    var file = chunk("MThd", [0, 1, 0, chords ? 3 : 2, UInt8(tpq >> 8), UInt8(tpq & 0xFF)]) + chunk("MTrk", t0)
+    if chords { file += chunk("MTrk", track(name: "Pad", ch: 1, notes: pad)) }
+    file += chunk("MTrk", track(name: "Melodia", ch: 0, notes: melody))
+    return Data(file)
+}
+// melodia originale di prova (in movimenti): Do maggiore, due frasi
+let tune: [(Int, Double, Double)] = [(60, 0, 1), (62, 1, 1), (64, 2, 1), (65, 3, 0.5), (67, 3.5, 1.5), (65, 5, 1), (64, 6, 2),
+                                     (67, 9, 1), (69, 10, 1), (67, 11, 1), (64, 12, 1), (62, 13, 1), (60, 14, 2)]
+do {
+    let song = try MidiFile.parse(makeMidi(bpm: 120, melody: tune))
+    let mel = song.suggestedMelody
+    check(song.tracks.count == 2 && mel?.name == "Melodia", "MIDI: 2 tracce di note, melodia riconosciuta (\(mel?.name ?? "—"))")
+    check(abs((song.bpm ?? 0) - 120) < 0.01 && song.beatsPerBar == 4, "MIDI: tempo 120 e 4/4 letti")
+    let n4 = mel?.notes[4]
+    check(n4?.midi == 67 && abs((n4?.start ?? 0) - 1.75) < 0.002 && abs((n4?.end ?? 0) - 2.5) < 0.002,
+          "MIDI: tick convertiti in secondi (G4 a 1,75–2,50 s)")
+    let key = KeyDetector.detect(mel?.notes ?? [])
+    check(key?.tonic == 0 && key?.minor == false, "Tonalità della melodia: \(key?.name ?? "—")")
+    let pad = song.tracks.first { $0.name == "Pad" }!
+    check(pad.monophony < 0.5 && MidiFile.monophonic(pad.notes).count == 4, "Accordi ridotti a una linea (nota più alta)")
+} catch {
+    check(false, "MIDI letto senza errori (\(error))")
+}
+check((try? MidiFile.parse(Data("ciao".utf8))) == nil, "File non MIDI rifiutato")
+
+// melodia ricavata da una guida audio sintetica (con vibrato)
+let beatS = 0.5
+let refNotes = tune.map { TargetNote(midi: $0.0, start: $0.1 * beatS, end: ($0.1 + $0.2) * beatS) }
+let guideAudio = synth(f0: { t in
+    guard let n = refNotes.first(where: { t >= $0.start && t < $0.end - 0.04 }) else { return 0 }
+    return hzOf(Double(n.midi) + 0.3 * sin(2 * .pi * 5.5 * t))
+}, seconds: 8)
+let extracted = MelodyExtractor.melody(from: samples(guideAudio))
+let matchedNotes = refNotes.filter { r in extracted.contains { $0.midi == r.midi && abs($0.start - r.start) < 0.08 } }.count
+check(matchedNotes >= refNotes.count - 1 && extracted.count <= refNotes.count + 2,
+      "Melodia dall'audio: \(matchedNotes)/\(refNotes.count) note ritrovate (\(extracted.count) estratte), il vibrato non le spezza")
+
+// BPM da basi sintetiche
+func clickTrack(bpm: Double, seconds: Double, offset: Double, drums: Bool) -> [Float] {
+    let n = Int(seconds * sr)
+    var x = [Float](repeating: 0, count: n)
+    var rng = SystemRandomNumberGenerator()
+    func hit(_ t: Double, freq: Double, noise: Float, decay: Double, amp: Float) {
+        let i0 = Int(t * sr)
+        for i in 0..<Int(0.12 * sr) where i0 + i < n {
+            let tt = Double(i) / sr
+            let env = Float(exp(-tt / decay))
+            x[i0 + i] += amp * env * (Float(sin(2 * .pi * freq * tt)) + noise * Float.random(in: -1...1, using: &rng))
+        }
+    }
+    let beat = 60 / bpm
+    var k = 0
+    while offset + Double(k) * beat / 2 < seconds - 0.2 {
+        let t = offset + Double(k) * beat / 2
+        if drums {
+            hit(t, freq: 7000, noise: 1, decay: 0.01, amp: 0.08)                  // charleston in ottavi
+            if k % 2 == 0 { k % 4 == 0 ? hit(t, freq: 60, noise: 0, decay: 0.08, amp: 0.6) : hit(t, freq: 200, noise: 1, decay: 0.04, amp: 0.4) }
+        } else if k % 2 == 0 {
+            hit(t, freq: 1500, noise: 0.3, decay: 0.015, amp: 0.5)
+        }
+        k += 1
+    }
+    for i in 0..<n { x[i] += Float.random(in: -0.01...0.01, using: &rng) }
+    return x
+}
+if let t100 = TempoDetector.estimate(clickTrack(bpm: 100, seconds: 20, offset: 0.25, drums: false), sampleRate: sr) {
+    let phaseErr = abs((t100.firstBeat - 0.25 + 0.3).truncatingRemainder(dividingBy: 0.6) - 0.3)
+    check(abs(t100.bpm - 100) < 0.5 && phaseErr < 0.03, String(format: "Clic a 100 BPM → %.2f BPM, primo movimento %.3f s", t100.bpm, t100.firstBeat))
+} else { check(false, "Clic a 100 BPM: tempo non trovato") }
+let t128 = TempoDetector.estimate(clickTrack(bpm: 128, seconds: 20, offset: 0.1, drums: true), sampleRate: sr)
+check(abs((t128?.bpm ?? 0) - 128) < 0.6, String(format: "Batteria (cassa, rullante, charleston) a 128 BPM → %.2f BPM", t128?.bpm ?? 0))
+let t84 = TempoDetector.estimate(clickTrack(bpm: 84, seconds: 25, offset: 0.4, drums: true), sampleRate: sr)
+check(abs((t84?.bpm ?? 0) - 84) < 0.6, String(format: "Ballad a 84 BPM con charleston in ottavi (non raddoppiata) → %.2f BPM", t84?.bpm ?? 0))
+check(TempoDetector.estimate([Float](repeating: 0, count: Int(sr)), sampleRate: sr) == nil, "Silenzio: nessun tempo inventato")
+
+// tap tempo e metronomo
+var tap = TapTempo()
+var tapBPM: Double?
+for (i, j) in [0.0, 0.01, -0.012, 0.004, 0.0].enumerated() { tapBPM = tap.tap(at: 10 + Double(i) * 0.6 + j) }
+check(abs((tapBPM ?? 0) - 100) < 2, String(format: "Tap tempo con tocchi imprecisi → %.1f BPM", tapBPM ?? 0))
+check(tap.tap(at: 20) == nil, "Tap tempo: dopo una pausa ricomincia")
+let clicks = Metronome.clicks(MetronomeSettings(bpm: 120, beatsPerBar: 3, subdivision: 2), to: 3)
+check(clicks.count == 12 && clicks[0].level == .accent && clicks[1].level == .sub && clicks[2].level == .beat && clicks[6].level == .accent,
+      "Metronomo 3/4 in ottavi: 12 clic in 3 s, accento a inizio battuta")
+let six = Metronome.clicks(MetronomeSettings(bpm: 120, beatsPerBar: 6), to: 3)
+check(six[0].level == .accent && six[3].level == .beat && six[1].level == .sub, "Metronomo 6/8: accenti sull'1 e sul 4")
+
+// valutazione di un brano cantato
+func singSong(_ ref: [TargetNote], lag: Double, cents: Double = 0, late: Set<Int> = [], lateBy: Double = 0.2,
+              skip: Set<Int> = [], flatHigh: Double = 0) -> [PitchSample] {
+    var out: [PitchSample] = []
+    var t = -0.2
+    let top = ref.map(\.midi).max()!
+    while t < ref.last!.end + 0.6 {
+        for (i, n) in ref.enumerated() where !skip.contains(i) {
+            let st = n.start + lag + (late.contains(i) ? lateBy : 0), en = n.end + lag - 0.04
+            if t >= st && t < en {
+                let c = cents + (n.midi >= top - 2 ? flatHigh : 0)
+                out.append(PitchSample(t: t, midi: Double(n.midi) + c / 100 + 0.12 * sin(2 * .pi * 5 * t), confidence: 0.95))
+                break
+            }
+        }
+        t += 0.0107
+    }
+    return out
+}
+let good = SongScorer.score(reference: refNotes, samples: singSong(refNotes, lag: 0.12))
+check(good.pitchScore >= 85 && abs(good.lag - 0.12) < 0.03 && (good.onTimePercent ?? 0) >= 90,
+      "Brano cantato bene con 120 ms di latenza → intonazione \(good.pitchScore)%, in tempo \(good.onTimePercent ?? -1)%")
+check(good.phrases.count == 2 && good.phrases[1].first == 7, "Brano diviso in 2 frasi alla pausa")
+let lateR = SongScorer.score(reference: refNotes, samples: singSong(refNotes, lag: 0.08, late: [2, 5, 8, 11]), timingLatency: 0.08)
+let lateIdx = lateR.notes.enumerated().filter { ($0.element.onset ?? 0) > SongScorer.onTimeWindow }.map(\.offset)
+check(Set(lateIdx) == [2, 5, 8, 11], "Attacchi in ritardo di 200 ms riconosciuti sulle note giuste (\(lateIdx))")
+let skipR = SongScorer.score(reference: refNotes, samples: singSong(refNotes, lag: 0.1, skip: [9, 10]))
+check(skipR.notes[9].grade == .missed && skipR.notes[10].grade == .missed && skipR.missed == 2 && skipR.notes[11].grade == .good,
+      "Note saltate segnate come mancanti, le altre restano giuste")
+let flatR = SongScorer.score(reference: refNotes, samples: singSong(refNotes, lag: 0.1, flatHigh: -45))
+check(flatR.tips.contains { $0.contains("note più alte") }, "Consiglio: cali sugli acuti (\(flatR.tips.first ?? "—"))")
+let secR = SongScorer.score(reference: refNotes, samples: singSong(refNotes, lag: 0.1), window: 4.5...8)
+check(secR.notes.count == 6, "Prova di una sola frase: valutate solo le sue note (\(secR.notes.count))")
+check(SongScorer.score(reference: refNotes, samples: []).score == 0, "Brano senza voce → 0%")
+
+// estensione: melodia alta per un baritono → trasporto verso il basso
+let highTune = refNotes.map { TargetNote(midi: $0.midi + 7, start: $0.start, end: $0.end) }   // G4–E5
+let fit = RangeAdvisor.fit(highTune, range: bariRange)!
+check(fit.above > 0.9 && fit.suggestedShift <= -10 && fit.shiftedAbove + fit.shiftedBelow < 0.05,
+      "Melodia G4–E5 per un baritono: trasporto consigliato \(fit.suggestedShift) semitoni")
+check(RangeAdvisor.fit(refNotes.map { TargetNote(midi: $0.midi - 8, start: $0.start, end: $0.end) }, range: bariRange)!.suggestedShift == 0,
+      "Melodia già comoda: nessun trasporto")
+
 print(failures == 0 ? "\nTutti i test superati." : "\n\(failures) test falliti.")
 exit(failures == 0 ? 0 : 1)

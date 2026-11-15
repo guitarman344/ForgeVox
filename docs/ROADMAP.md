@@ -10,7 +10,7 @@ Ogni tappa produce qualcosa che si prova subito con il proprio microfono. L'ordi
 
 **Da verificare con la voce vera:** soglie di stabilità, rilevamento del passaggio (con voci allenate il salto può essere minimo) e riferimenti della classificazione. Conviene tarare tutto su 5–10 test reali, compresi voci femminili e controtenori.
 
-## v0.2 — Riscaldamento ed esercizi ✅ (questa versione)
+## v0.2 — Riscaldamento ed esercizi ✅
 
 Fatto: libreria di 7 esercizi, adattamento all'estensione, pianoforte guida (banco GM di macOS al posto di un SoundFont), domanda e risposta senza cuffie, valutazione nota per nota, routine giornaliera, serie di giorni, esercizi mirati. **Manca:** la notifica giornaliera facoltativa (richiede la firma con Xcode) e la taratura delle tolleranze sulla voce vera.
 
@@ -25,7 +25,12 @@ Progetto iniziale:
 
 Tecnica: riusa VoiceCore. Va aggiunta solo la sintesi audio e la valutazione nota per nota (percentuale di tempo intonato, attacco, tenuta).
 
-## v0.3 — Analisi dei brani (intonazione e timing)
+## v0.3 — Analisi dei brani (intonazione e timing) ✅ (questa versione)
+
+Fatto: importazione di base e guida (MIDI o audio), BPM e tonalità automatici, canto in cuffia con conteggio a tempo, una frase alla volta, intonazione e attacchi nota per nota (allineamento con programmazione dinamica al posto del DTW puro), resoconto con grafico, frasi e consigli, confronto con la tua estensione e trasporto consigliato, metronomo con tap tempo. **Manca:** la registrazione dell'audio della voce (per riascoltarsi; oggi si salva solo l'intonazione) e la taratura della latenza sulla Scarlett vera. Serve anche una prova con basi reali per confermare BPM e attacchi.
+
+Progetto iniziale:
+
 
 - Carichi la **tua** traccia guida (MIDI o audio della melodia) e la base, poi registri la voce sopra la base in cuffia.
 - **Intonazione**: allineamento della voce alla melodia di riferimento, con errori in cent per nota.

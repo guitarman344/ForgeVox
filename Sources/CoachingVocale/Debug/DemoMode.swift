@@ -72,6 +72,37 @@ enum DemoMode {
         }
     }
 
+    /// Brani d'esempio con una melodia originale (nessun brano esistente): sei frasi in Sol maggiore a 96 BPM.
+    static func sampleSongs() -> [Song] {
+        let beat = 60.0 / 96
+        let phrases: [[Int]] = [[0, 2, 4, 4, 2, 0, 2], [4, 5, 7, 7, 9, 7, 4], [7, 9, 11, 12, 11, 9, 7],
+                                [4, 5, 7, 4, 2, 0, 0], [12, 11, 9, 7, 9, 11, 12], [7, 4, 5, 2, 4, 2, 0]]
+        let durs: [Double] = [1, 1, 1, 1, 1, 1, 2]
+        var melody: [TargetNote] = []
+        var t = 2 * beat
+        for p in phrases {
+            for (k, d) in zip(p, durs) {
+                melody.append(TargetNote(midi: 55 + k, start: t, end: t + d * beat - 0.04)); t += d * beat
+            }
+            t += 2 * beat
+        }
+        var a = Song(title: "Il mio inedito (demo)")
+        a.created = Date().addingTimeInterval(-86400 * 5)
+        a.backingFile = "base.m4a"; a.guideFile = "guida.mid"; a.guideKind = .midi
+        a.midiTracks = ["Melodia", "Pianoforte · canale 2"]; a.midiTrack = "Melodia"
+        a.melody = melody
+        a.tempo = TempoEstimate(bpm: 96, firstBeat: 0, confidence: 0.8)
+        a.key = KeyDetector.detect(melody)
+        a.duration = t + 1
+        var b = Song(title: "Esercizio di fraseggio")
+        b.guideFile = "guida.wav"; b.guideKind = .audio; b.backingFile = "base.wav"
+        b.melody = melody.map { TargetNote(midi: $0.midi + 2, start: $0.start * 1.2, end: $0.end * 1.2) }
+        b.tempo = TempoEstimate(bpm: 80, firstBeat: 0, confidence: 0.6)
+        b.key = KeyDetector.detect(b.melody)
+        b.duration = a.duration * 1.2
+        return [a, b]
+    }
+
     /// Melodia sintetica per animare l'interfaccia senza microfono.
     static func demoMidi(at t: Double) -> Double? {
         let phrase = t.truncatingRemainder(dividingBy: 8)

@@ -19,12 +19,12 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .profile: return "waveform.and.person.filled"
         case .history: return "chart.line.uptrend.xyaxis"
         case .warmup: return "flame"
-        case .songs: return "text.word.spacing"
+        case .songs: return "music.note.list"
         case .karaoke: return "music.mic"
         case .metronome: return "metronome"
         }
     }
-    var available: Bool { self == .profile || self == .history || self == .warmup }
+    var available: Bool { self != .karaoke }
 }
 
 /// Stato dell'interfaccia (al posto di @State, che con i soli Command Line Tools non compila).
@@ -39,6 +39,9 @@ struct ContentView: View {
     @EnvironmentObject var store: ProfileStore
     @EnvironmentObject var warmup: WarmupSession
     @EnvironmentObject var wstore: WarmupStore
+    @EnvironmentObject var songs: SongLibrary
+    @EnvironmentObject var singer: SongSession
+    @EnvironmentObject var metro: MetronomeEngine
     @StateObject private var ui = UIState()
 
     var body: some View {
@@ -54,6 +57,8 @@ struct ContentView: View {
                     case .profile: ProfileScreen()
                     case .history: HistoryScreen()
                     case .warmup: WarmupScreen()
+                    case .songs: SongsScreen()
+                    case .metronome: MetronomeScreen()
                     default: ComingSoonScreen(section: ui.section)
                     }
                 }
@@ -67,19 +72,27 @@ struct ContentView: View {
         .task { await setup() }
         .onChange(of: ui.section) { _, new in
             if new != .warmup, warmup.running { warmup.stop() }
+            if new != .songs, singer.running { singer.cancel() }
         }
+        // un solo suono alla volta: il metronomo si ferma quando parte un esercizio o un brano
+        .onChange(of: singer.running) { _, on in if on { metro.stop() } }
+        .onChange(of: warmup.running) { _, on in if on { metro.stop() } }
+        .onChange(of: audio.sampleRate) { _, sr in singer.inputSampleRate = sr }
     }
 
     private func setup() async {
         session.onResult = { store.add($0) }
         warmup.onRecord = { [weak wstore] in wstore?.add($0) }
-        audio.frameListener = { [weak session, weak warmup] f in
+        singer.onAttempt = { [weak songs] a, id in songs?.addAttempt(a, to: id) }
+        audio.frameListener = { [weak session, weak warmup, weak singer] f in
             session?.handle(f)
             warmup?.handle(f)
+            singer?.handle(f)
         }
-        audio.onRestart = { [weak session, weak warmup] in
+        audio.onRestart = { [weak session, weak warmup, weak singer] in
             session?.audioRestarted()
             warmup?.audioRestarted()
+            singer?.audioRestarted()
         }
         if let scenario = DemoMode.scenario {
             audio.startDemo()
@@ -93,7 +106,30 @@ struct ContentView: View {
             case "history":
                 store.useDemo(DemoMode.sampleHistory()); ui.section = .history
             case "soon":
+                ui.section = .karaoke
+            case "songsempty":
+                songs.useDemo([]); ui.section = .songs
+            case "songs", "songrun", "songreport":
+                store.useDemo(DemoMode.sampleHistory())
+                singer.demo = true
+                var list = DemoMode.sampleSongs()
+                singer.showDemoReport(list[0])
+                if var a = singer.attempt {
+                    var older = a
+                    older.id = UUID(); older.date = Date().addingTimeInterval(-86400 * 2)
+                    older.report.score = max(0, a.report.score - 9); older.report.pitchScore = max(0, a.report.pitchScore - 11)
+                    a.date = Date().addingTimeInterval(-1800)
+                    list[0].attempts = [older, a]
+                }
+                songs.useDemo(list)
                 ui.section = .songs
+                if scenario == "songs" { singer.close() }
+                if scenario == "songrun" { singer.startDemoRun(list[0], at: 17.2) }
+                if scenario == "songreport", let a = list[0].attempts.last { singer.show(a, of: list[0]) }
+            case "metronome":
+                songs.useDemo(DemoMode.sampleSongs())
+                metro.showDemo(bpm: 96)
+                ui.section = .metronome
             case "warmup", "warmuprun", "warmupdone":
                 store.useDemo(DemoMode.sampleHistory())
                 wstore.useDemo(DemoMode.sampleWarmups())
@@ -126,8 +162,10 @@ struct Sidebar: View {
 
             sectionLabel("Allenamento")
             ForEach([AppSection.profile, .warmup, .history]) { item($0) }
+            sectionLabel("Brani").padding(.top, 14)
+            ForEach([AppSection.songs, .metronome]) { item($0) }
             sectionLabel("In arrivo").padding(.top, 14)
-            ForEach([AppSection.songs, .karaoke, .metronome]) { item($0) }
+            ForEach([AppSection.karaoke]) { item($0) }
 
             Spacer(minLength: 12)
             InputCard().padding(12)

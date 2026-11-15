@@ -596,6 +596,7 @@ struct WarmupSummary: View {
 
 struct ScoreRing: View {
     var score: Int
+    var label = "% intonato"
     var body: some View {
         ZStack {
             Circle().stroke(Color.white.opacity(0.08), lineWidth: 14)
@@ -606,7 +607,7 @@ struct ScoreRing: View {
                 .shadow(color: Theme.accentHot.opacity(0.5), radius: 10)
             VStack(spacing: 0) {
                 Text("\(score)").font(.system(size: 44, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                Text("% intonato").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text3)
+                Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.text3)
             }
         }
     }
