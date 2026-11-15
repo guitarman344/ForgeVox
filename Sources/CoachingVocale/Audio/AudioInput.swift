@@ -20,6 +20,10 @@ final class AudioInput {
     private var engine: AVAudioEngine?
     private let queue = DispatchQueue(label: "voxforge.pitch", qos: .userInteractive)
     private var tracker: PitchTracker?
+    /// Campioni passati al rilevatore attuale (stessa numerazione dei PitchFrame).
+    private var fed = 0
+    /// Registratore facoltativo dei campioni grezzi del canale scelto.
+    var recorder: SampleRecorder?
 
     /// Chiamata sul main thread: fotogrammi di pitch, picco del canale scelto e picchi di tutti i canali (dBFS).
     var onFrames: (([PitchFrame], Float, [Float]) -> Void)?
@@ -56,8 +60,9 @@ final class AudioInput {
         let ch = max(0, min(channel, Int(format.channelCount) - 1))
         let tracker = PitchTracker(sampleRate: format.sampleRate)
         tracker.gateDB = gateDB
-        queue.sync { self.tracker = tracker }
+        queue.sync { self.tracker = tracker; self.fed = 0 }
 
+        let rate = format.sampleRate
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let self, let data = buffer.floatChannelData else { return }
             let n = Int(buffer.frameLength)
@@ -71,6 +76,8 @@ final class AudioInput {
             }
             self.queue.async {
                 guard let tr = self.tracker, tr === tracker else { return }
+                self.recorder?.feed(copy, start: self.fed, sampleRate: rate)
+                self.fed += n
                 let frames = copy.withUnsafeBufferPointer { tr.process($0.baseAddress!, count: n) }
                 var peak: Float = 0
                 vDSP_maxmgv(copy, 1, &peak, vDSP_Length(n))

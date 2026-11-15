@@ -33,6 +33,15 @@ struct SongsScreen: View {
             }
         }
         .padding(28)
+        .overlay {
+            if ss.showCalibration {
+                ZStack {
+                    Color.black.opacity(0.45).ignoresSafeArea()
+                        .onTapGesture { if case .running = ss.cal { return }; ss.cancelCalibration(); ss.showCalibration = false }
+                    LatencyPanel()
+                }
+            }
+        }
     }
 }
 
@@ -275,6 +284,13 @@ struct SongDetail: View {
                     Label("Usa le cuffie", systemImage: "headphones").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
                     Text("Dalle casse la base finirebbe nel microfono e falserebbe la misura.")
                         .font(.system(size: 11.5)).foregroundStyle(Theme.text3)
+                    HStack(spacing: 6) {
+                        Text(ss.calibratedLatency != nil ? "Ritardo audio tarato: \(Int((ss.latency * 1000).rounded())) ms" : "Ritardo audio stimato: \(Int((ss.latency * 1000).rounded())) ms")
+                            .font(.system(size: 11.5)).foregroundStyle(ss.calibratedLatency != nil ? Theme.text3 : Theme.warn.opacity(0.9))
+                        Button(ss.calibratedLatency != nil ? "Ripeti la taratura" : "Taralo") { ss.cancelCalibration(); ss.showCalibration = true }
+                            .buttonStyle(.link).font(.system(size: 11.5))
+                    }
+                    .padding(.top, 2)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 6) {
@@ -688,7 +704,9 @@ struct SongReportView: View {
                         TimingBar(early: r.early, onTime: (r.notes.compactMap(\.onset).count - r.early - r.late), late: r.late).frame(height: 44)
                     }
                 }
-                SongTimeline(report: r, trace: attempt.trace, from: attempt.windowStart ?? 0, to: attempt.windowEnd ?? song.duration)
+                ReviewBar(attempt: attempt)
+                SongTimeline(report: r, trace: attempt.trace, from: attempt.windowStart ?? 0, to: attempt.windowEnd ?? song.duration,
+                             playhead: ss.playhead, onSeek: ss.canReview ? { ss.playReview(from: $0) } : nil)
                     .frame(height: 300)
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.black.opacity(0.22)))
                     .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.stroke))
@@ -839,6 +857,8 @@ struct SongTimeline: View {
     var trace: [PitchSample]
     var from: Double
     var to: Double
+    var playhead: Double? = nil
+    var onSeek: ((Double) -> Void)? = nil
     let pxPerSec: CGFloat = 70
 
     var body: some View {
@@ -857,11 +877,28 @@ struct SongTimeline: View {
             .padding(.horizontal, 14).padding(.top, 10)
             HStack(spacing: 0) {
                 keys.frame(width: 50)
-                ScrollView(.horizontal) {
-                    Canvas { ctx, size in draw(ctx, size, start: start) }
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal) {
+                        ZStack(alignment: .topLeading) {
+                            Canvas { ctx, size in draw(ctx, size, start: start) }
+                                .contentShape(Rectangle())
+                                .onTapGesture(coordinateSpace: .local) { loc in onSeek?(start + Double(loc.x / pxPerSec)) }
+                            // àncora invisibile che segue il riascolto
+                            Color.clear.frame(width: 1, height: 1)
+                                .padding(.leading, max(0, CGFloat((playhead ?? start) - start) * pxPerSec))
+                                .id("head")
+                        }
                         .frame(width: max(400, CGFloat(end - start) * pxPerSec))
+                    }
+                    .scrollIndicators(.visible)
+                    .onChange(of: playhead.map { Int($0 / 3) }) { _, v in
+                        if v != nil { withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo("head", anchor: UnitPoint(x: 0.3, y: 0)) } }
+                    }
+                    .onAppear {
+                        guard playhead != nil else { return }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { proxy.scrollTo("head", anchor: UnitPoint(x: 0.3, y: 0)) }
+                    }
                 }
-                .scrollIndicators(.visible)
             }
             .padding(.bottom, 10)
         }
@@ -930,6 +967,12 @@ struct SongTimeline: View {
             prev = s
         }
         ctx.stroke(line, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+        if let p = playhead {
+            ctx.fill(Path(CGRect(x: x(p) - 1, y: 0, width: 2, height: size.height)), with: .color(Theme.accentHot))
+            var tri = Path()
+            tri.move(to: CGPoint(x: x(p) - 5, y: 0)); tri.addLine(to: CGPoint(x: x(p) + 5, y: 0)); tri.addLine(to: CGPoint(x: x(p), y: 7))
+            ctx.fill(tri, with: .color(Theme.accentHot))
+        }
     }
 
     private func dot(_ c: Color, _ t: String) -> some View {

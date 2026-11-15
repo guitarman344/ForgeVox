@@ -62,6 +62,9 @@ struct SongAttempt: Codable, Identifiable, Hashable {
     /// Solo una parte del brano (s), o nil = brano intero.
     var windowStart: Double?
     var windowEnd: Double?
+    /// Voce registrata (m4a nella cartella del brano) e istante del brano in cui inizia.
+    var voiceFile: String?
+    var voiceStart: Double?
     var window: ClosedRange<Double>? {
         guard let a = windowStart, let b = windowEnd else { return nil }
         return a...b
@@ -123,8 +126,25 @@ final class SongLibrary: ObservableObject {
     func addAttempt(_ a: SongAttempt, to id: UUID) {
         guard var s = songs.first(where: { $0.id == id }) else { return }
         s.attempts.append(a)
-        if s.attempts.count > 40 { s.attempts.removeFirst(s.attempts.count - 40) }
+        if s.attempts.count > 40 {
+            for old in s.attempts.prefix(s.attempts.count - 40) { removeVoice(old, of: s) }
+            s.attempts.removeFirst(s.attempts.count - 40)
+        }
+        // la voce si tiene per gli ultimi 15 tentativi (circa 1 MB al minuto ciascuno)
+        let keep = 15
+        if s.attempts.count > keep {
+            for i in 0..<(s.attempts.count - keep) where s.attempts[i].voiceFile != nil {
+                removeVoice(s.attempts[i], of: s)
+                s.attempts[i].voiceFile = nil
+                s.attempts[i].voiceStart = nil
+            }
+        }
         save(s)
+    }
+
+    private func removeVoice(_ a: SongAttempt, of s: Song) {
+        guard !demo, let f = a.voiceFile else { return }
+        try? FileManager.default.removeItem(at: folder(s).appendingPathComponent(f))
     }
 
     // MARK: Importazione

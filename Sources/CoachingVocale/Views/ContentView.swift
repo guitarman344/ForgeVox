@@ -73,9 +73,12 @@ struct ContentView: View {
         .onChange(of: ui.section) { _, new in
             if new != .warmup, warmup.running { warmup.stop() }
             if new != .songs, singer.running { singer.cancel() }
+            if new != .songs { singer.stopReview() }
         }
         // un solo suono alla volta: il metronomo si ferma quando parte un esercizio o un brano
         .onChange(of: singer.running) { _, on in if on { metro.stop() } }
+        .onChange(of: singer.reviewing) { _, on in if on { metro.stop() } }
+        .onChange(of: singer.cal) { _, c in if case .running = c { metro.stop() } }
         .onChange(of: warmup.running) { _, on in if on { metro.stop() } }
         .onChange(of: audio.sampleRate) { _, sr in singer.inputSampleRate = sr }
     }
@@ -84,6 +87,7 @@ struct ContentView: View {
         session.onResult = { store.add($0) }
         warmup.onRecord = { [weak wstore] in wstore?.add($0) }
         singer.onAttempt = { [weak songs] a, id in songs?.addAttempt(a, to: id) }
+        singer.recorder = audio.recorder
         audio.frameListener = { [weak session, weak warmup, weak singer] f in
             session?.handle(f)
             warmup?.handle(f)
@@ -109,7 +113,7 @@ struct ContentView: View {
                 ui.section = .karaoke
             case "songsempty":
                 songs.useDemo([]); ui.section = .songs
-            case "songs", "songrun", "songreport":
+            case "songs", "songrun", "songreport", "latency":
                 store.useDemo(DemoMode.sampleHistory())
                 singer.demo = true
                 var list = DemoMode.sampleSongs()
@@ -123,9 +127,10 @@ struct ContentView: View {
                 }
                 songs.useDemo(list)
                 ui.section = .songs
-                if scenario == "songs" { singer.close() }
+                if scenario == "songs" || scenario == "latency" { singer.close() }
+                if scenario == "latency" { singer.calibrate(); singer.showCalibration = true }
                 if scenario == "songrun" { singer.startDemoRun(list[0], at: 17.2) }
-                if scenario == "songreport", let a = list[0].attempts.last { singer.show(a, of: list[0]) }
+                if scenario == "songreport", let a = list[0].attempts.last { singer.show(a, of: list[0]); singer.playReview(from: 6.0) }
             case "metronome":
                 songs.useDemo(DemoMode.sampleSongs())
                 metro.showDemo(bpm: 96)

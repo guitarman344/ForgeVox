@@ -41,6 +41,8 @@ final class SongPlayer {
     private let backingNode = AVAudioPlayerNode()
     private let guideNode = AVAudioPlayerNode()
     private let clickNode = AVAudioPlayerNode()
+    private let voiceNode = AVAudioPlayerNode()
+    private var voice: AVAudioFile?
     private let piano = AVAudioUnitSampler()
     private var backing: AVAudioFile?
     private var guide: AVAudioFile?
@@ -54,7 +56,7 @@ final class SongPlayer {
     init() {
         let sr = engine.outputNode.outputFormat(forBus: 0).sampleRate
         clickFormat = AVAudioFormat(standardFormatWithSampleRate: sr > 0 ? sr : 48000, channels: 1)!
-        for n in [backingNode, guideNode, clickNode] { engine.attach(n) }
+        for n in [backingNode, guideNode, clickNode, voiceNode] { engine.attach(n) }
         engine.attach(piano)
         engine.connect(clickNode, to: engine.mainMixerNode, format: clickFormat)
         engine.connect(piano, to: engine.mainMixerNode, format: nil)
@@ -66,6 +68,7 @@ final class SongPlayer {
     }
 
     var backingVolume: Float { get { backingNode.volume } set { backingNode.volume = newValue } }
+    var voiceVolume: Float { get { voiceNode.volume } set { voiceNode.volume = newValue } }
     var guideVolume: Float {
         get { guideNode.volume }
         set { guideNode.volume = newValue; piano.volume = newValue }
@@ -125,30 +128,66 @@ final class SongPlayer {
         let latency = engine.outputNode.presentationLatency
         let zeroWall = AVAudioTime.seconds(forHostTime: startHost) - origin + latency
 
-        if let mel = pianoMelody {
-            let tk = queue.sync { token }
-            let now = CACurrentMediaTime()
-            for n in mel where n.end > from && n.start < to {
-                let key = UInt8(clamping: n.midi)
-                let on = zeroWall - latency + max(n.start, from) - now
-                let off = zeroWall - latency + min(n.end, to) - 0.02 - now
-                queue.asyncAfter(deadline: .now() + max(0, on)) { [weak self] in
-                    guard let self, tk == self.token else { return }
-                    self.piano.startNote(key, withVelocity: 80, onChannel: 0)
-                    self.sounding.insert(key)
-                }
-                queue.asyncAfter(deadline: .now() + max(0.02, off)) { [weak self] in
-                    guard let self, tk == self.token else { return }
-                    self.piano.stopNote(key, onChannel: 0)
-                    self.sounding.remove(key)
-                }
+        if let mel = pianoMelody { schedulePiano(mel, from: from, to: to, zeroWall: zeroWall, latency: latency) }
+        return zeroWall
+    }
+
+    private func schedulePiano(_ mel: [TargetNote], from: Double, to: Double, zeroWall: CFTimeInterval, latency: Double) {
+        let tk = queue.sync { token }
+        let now = CACurrentMediaTime()
+        for n in mel where n.end > from && n.start < to {
+            let key = UInt8(clamping: n.midi)
+            let on = zeroWall - latency + max(n.start, from) - now
+            let off = zeroWall - latency + min(n.end, to) - 0.02 - now
+            queue.asyncAfter(deadline: .now() + max(0, on)) { [weak self] in
+                guard let self, tk == self.token else { return }
+                self.piano.startNote(key, withVelocity: 80, onChannel: 0)
+                self.sounding.insert(key)
+            }
+            queue.asyncAfter(deadline: .now() + max(0.02, off)) { [weak self] in
+                guard let self, tk == self.token else { return }
+                self.piano.stopNote(key, onChannel: 0)
+                self.sounding.remove(key)
             }
         }
+    }
+
+    /// Riascolto di un tentativo: base (già caricata con `load`) più la voce registrata,
+    /// che inizia all'istante `voiceStart` del brano. Restituisce l'istante di t = 0 come `start`.
+    func startReview(from: Double, to: Double, voice url: URL, voiceStart: Double, pianoMelody: [TargetNote]?) -> CFTimeInterval {
+        stop()
+        voice = try? AVAudioFile(forReading: url)
+        engine.disconnectNodeOutput(voiceNode)
+        if let f = voice { engine.connect(voiceNode, to: engine.mainMixerNode, format: f.processingFormat) }
+        if !engine.isRunning { engine.prepare(); try? engine.start() }
+        let lead = 0.15
+        let startHost = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: lead)
+        let at = AVAudioTime(hostTime: startHost)
+        if let f = backing {
+            let sr = f.processingFormat.sampleRate
+            let first = AVAudioFramePosition(max(0, from) * sr)
+            let count = AVAudioFrameCount(max(0, min(Double(f.length), to * sr) - Double(first)))
+            if count > 0 { backingNode.scheduleSegment(f, startingFrame: first, frameCount: count, at: AVAudioTime(sampleTime: 0, atRate: sr)) }
+        }
+        if let f = voice {
+            let sr = f.processingFormat.sampleRate
+            let vFrom = from - voiceStart                       // posizione nel file della voce
+            let first = AVAudioFramePosition(max(0, vFrom) * sr)
+            let count = AVAudioFrameCount(max(0, min(Double(f.length), (to - voiceStart) * sr) - Double(first)))
+            if count > 0 {
+                voiceNode.scheduleSegment(f, startingFrame: first, frameCount: count,
+                                          at: AVAudioTime(sampleTime: AVAudioFramePosition(max(0, -vFrom) * sr), atRate: sr))
+            }
+        }
+        for n in [backingNode, voiceNode] where engine.outputConnectionPoints(for: n, outputBus: 0).count > 0 { n.play(at: at) }
+        let latency = engine.outputNode.presentationLatency
+        let zeroWall = AVAudioTime.seconds(forHostTime: startHost) - from + latency
+        if let mel = pianoMelody { schedulePiano(mel, from: from, to: to, zeroWall: zeroWall, latency: latency) }
         return zeroWall
     }
 
     func stop() {
-        for n in [backingNode, guideNode, clickNode] { n.stop() }
+        for n in [backingNode, guideNode, clickNode, voiceNode] { n.stop() }
         queue.sync {
             token += 1
             for k in sounding { piano.stopNote(k, onChannel: 0) }

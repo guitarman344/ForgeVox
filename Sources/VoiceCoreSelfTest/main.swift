@@ -379,5 +379,32 @@ check(fit.above > 0.9 && fit.suggestedShift <= -10 && fit.shiftedAbove + fit.shi
 check(RangeAdvisor.fit(refNotes.map { TargetNote(midi: $0.midi - 8, start: $0.start, end: $0.end) }, range: bariRange)!.suggestedShift == 0,
       "Melodia già comoda: nessun trasporto")
 
+// taratura della latenza: clic ricevuti con 37 ms di ritardo (più rumore e un clic perso)
+func clickTrain(_ times: [Double], delay: Double, jitter: [Double] = [], seconds: Double, skip: Set<Int> = []) -> [Float] {
+    var x = [Float](repeating: 0, count: Int(seconds * sr))
+    var g = SystemRandomNumberGenerator()
+    for i in x.indices { x[i] = Float.random(in: -0.001...0.001, using: &g) }
+    for (k, t) in times.enumerated() where !skip.contains(k) {
+        let s0 = Int((t + delay + (jitter.isEmpty ? 0 : jitter[k % jitter.count])) * sr)
+        for i in 0..<Int(0.04 * sr) where s0 + i < x.count {
+            let tt = Double(i) / sr
+            x[s0 + i] += Float(0.5 * exp(-tt / 0.008) * sin(2 * .pi * 1500 * tt))
+        }
+    }
+    return x
+}
+let calClicks = (0..<12).map { 0.3 + Double($0) * 0.6 }
+let calX = clickTrain(calClicks, delay: 0.037, seconds: 8, skip: [5])
+let calOn = LatencyCalibrator.onsets(calX, sampleRate: sr)
+let latRes = LatencyCalibrator.measure(clicks: calClicks, onsets: calOn)
+check(latRes.map { abs($0.latency - 0.037) < 0.003 && $0.matched == 11 && $0.reliable } ?? false,
+      "Latenza dai clic: \(latRes.map { String(format: "%.1f ms, %d/%d attacchi", $0.latency * 1000, $0.matched, $0.total) } ?? "nessuna")")
+let handX = clickTrain(calClicks, delay: 0.09, jitter: [0.012, -0.008, 0.004, -0.015, 0.009, 0], seconds: 8)
+let hand = LatencyCalibrator.measure(clicks: calClicks, onsets: LatencyCalibrator.onsets(handX, sampleRate: sr))
+check(hand.map { abs($0.latency - 0.09) < 0.012 && $0.matched == 12 } ?? false,
+      "Latenza con battiti a mano un po' irregolari: \(hand.map { String(format: "%.1f ms ± %.1f", $0.latency * 1000, $0.spread * 1000) } ?? "nessuna")")
+check(LatencyCalibrator.measure(clicks: calClicks, onsets: LatencyCalibrator.onsets([Float](repeating: 0, count: Int(8 * sr)), sampleRate: sr)) == nil,
+      "Taratura senza suono → nessuna misura")
+
 print(failures == 0 ? "\nTutti i test superati." : "\n\(failures) test falliti.")
 exit(failures == 0 ? 0 : 1)

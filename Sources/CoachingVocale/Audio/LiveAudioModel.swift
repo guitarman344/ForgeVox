@@ -31,12 +31,15 @@ final class LiveAudioModel: ObservableObject {
 
     let historySeconds = 10.0
     private let input = AudioInput()
+    /// Registratore dei campioni grezzi (canto sui brani e taratura della latenza).
+    let recorder = SampleRecorder()
     private var recent: [Double] = []
     private var lastVoiced: Double = -1
     private var lastLoud: Double = 0
 
     init() {
         if let g = UserDefaults.standard.object(forKey: "gateDB") as? Float { gateDB = g }
+        input.recorder = recorder
         input.onConfigurationChange = { [weak self] in
             MainActor.assumeIsolated { self?.reconcile(reason: "configurazione audio cambiata") }
         }

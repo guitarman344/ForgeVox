@@ -27,7 +27,7 @@ Tecnica: riusa VoiceCore. Va aggiunta solo la sintesi audio e la valutazione not
 
 ## v0.3 — Analisi dei brani (intonazione e timing) ✅ (questa versione)
 
-Fatto: importazione di base e guida (MIDI o audio), BPM e tonalità automatici, canto in cuffia con conteggio a tempo, una frase alla volta, intonazione e attacchi nota per nota (allineamento con programmazione dinamica al posto del DTW puro), resoconto con grafico, frasi e consigli, confronto con la tua estensione e trasporto consigliato, metronomo con tap tempo. **Manca:** la registrazione dell'audio della voce (per riascoltarsi; oggi si salva solo l'intonazione) e la taratura della latenza sulla Scarlett vera. Serve anche una prova con basi reali per confermare BPM e attacchi.
+Fatto: importazione di base e guida (MIDI o audio), BPM e tonalità automatici, canto in cuffia con conteggio a tempo, una frase alla volta, intonazione e attacchi nota per nota (allineamento con programmazione dinamica al posto del DTW puro), resoconto con grafico, frasi e consigli, confronto con la tua estensione e trasporto consigliato, metronomo con tap tempo. Nella 0.3.1: registrazione della voce con riascolto sopra la base, taratura del ritardo audio con 12 clic. **Manca:** provare la taratura sulla Scarlett vera e il canto con basi reali per confermare BPM e attacchi.
 
 Progetto iniziale:
 
