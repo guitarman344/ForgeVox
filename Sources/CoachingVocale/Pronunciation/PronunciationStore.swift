@@ -27,7 +27,7 @@ final class PronunciationStore: ObservableObject {
     @Published private(set) var lexiconError: String?
     private var demo = false
 
-    static let file: URL = {
+    nonisolated static let file: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("VoxForge/Pronuncia/testi.json")
     }()

@@ -75,3 +75,39 @@ enum PronTest {
         try? report.write(toFile: path, atomically: true, encoding: .utf8)
     }
 }
+
+/// Banco di prova (VOXFORGE_PRONBENCH=/cartella): legge manifest.json [{id, file, expected, heard?}],
+/// riconosce ogni file (o usa `heard` già trascritto da un altro motore), valuta e scrive results.json.
+@MainActor
+enum PronBench {
+    struct Item: Codable { let id: String; let file: String; let expected: String; let heard: String? }
+    struct WordOut: Codable { let key: String; let grade: String; let heard: String?; let kinds: [String] }
+    struct Out: Codable { let id: String; let heard: String; let score: Int; let words: [WordOut]; let error: String? }
+
+    static func run(dir: String, lexicon: Lexicon) async {
+        let base = URL(fileURLWithPath: dir)
+        let name = ProcessInfo.processInfo.environment["VOXFORGE_PRONBENCH_MANIFEST"] ?? "manifest.json"
+        guard let data = try? Data(contentsOf: base.appendingPathComponent(name)),
+              let items = try? JSONDecoder().decode([Item].self, from: data) else { return }
+        var outs: [Out] = []
+        for it in items {
+            var heard: [HeardWord] = []
+            var err: String?
+            if let h = it.heard {
+                heard = h.split(separator: " ").map { HeardWord(text: String($0)) }
+            } else {
+                do {
+                    let a = try AudioFileLoader.mono(base.appendingPathComponent(it.file))
+                    heard = try await SpeechEngine.recognize(a.samples, sampleRate: a.sampleRate)
+                } catch { err = error.localizedDescription }
+            }
+            let r = PronunciationScorer.score(expected: Lyrics.words(it.expected), heard: heard, lexicon: lexicon, sung: false)
+            outs.append(Out(id: it.id, heard: r.heardText, score: r.score,
+                            words: r.words.map { WordOut(key: $0.word.key, grade: $0.grade.rawValue, heard: $0.heard, kinds: $0.issues.compactMap { $0.kind?.rawValue }) },
+                            error: err))
+        }
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted]
+        let outName = name.replacingOccurrences(of: "manifest", with: "results")
+        try? enc.encode(outs).write(to: base.appendingPathComponent(outName))
+    }
+}

@@ -108,6 +108,12 @@ struct ContentView: View {
             warmup?.audioRestarted()
             singer?.audioRestarted()
         }
+        if let dir = ProcessInfo.processInfo.environment["VOXFORGE_PRONBENCH"] {
+            pstore.loadLexiconNow()
+            if let lex = pstore.lexicon { await PronBench.run(dir: dir, lexicon: lex) }
+            NSApp.terminate(nil)
+            return
+        }
         if let path = ProcessInfo.processInfo.environment["VOXFORGE_PRONTEST"] {
             pstore.loadLexiconNow()
             if let lex = pstore.lexicon { await PronTest.run(to: path, lexicon: lex) }

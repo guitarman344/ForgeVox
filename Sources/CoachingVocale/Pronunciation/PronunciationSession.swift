@@ -84,6 +84,7 @@ final class PronunciationSession: ObservableObject {
                 let heard = try await SpeechEngine.recognize(take.samples, sampleRate: take.sampleRate)
                 let r = await Task.detached { PronunciationScorer.score(expected: Lyrics.words(line), heard: heard, lexicon: lex, sung: sung) }.value
                 if let tid { self.onReport?(r, line, tid) }
+                PronunciationArchive.save(take, line: line, sung: sung, report: r)
                 if let first = r.words.firstIndex(where: { $0.grade == .wrong || $0.grade == .missed }) {
                     self.selection = (line, self.displayIndex(of: first, in: line))
                 }
@@ -132,5 +133,33 @@ final class PronunciationSession: ObservableObject {
         demo = true
         state = .recording(line)
         elapsed = 2.4; voicedTime = 1.9
+    }
+}
+
+/// Archivio locale delle prove di pronuncia (audio + cosa era atteso e cosa è stato capito):
+/// ~/Library/Application Support/VoxForge/Pronuncia/registrazioni. Serve a tarare il motore sulla voce vera.
+/// Resta sul Mac; si tengono le ultime 300 prove.
+enum PronunciationArchive {
+    static let dir: URL = PronunciationStore.file.deletingLastPathComponent().appendingPathComponent("registrazioni", isDirectory: true)
+
+    struct Entry: Codable { let file: String; let date: Date; let expected: String; let sung: Bool; let heard: String; let score: Int; let report: LineReport }
+
+    static func save(_ take: SampleRecorder.Take, line: String, sung: Bool, report: LineReport) {
+        Task.detached(priority: .utility) {
+            let fm = FileManager.default
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"
+            let stem = f.string(from: Date()) + (sung ? "-cantato" : "-parlato")
+            guard (try? SpeechEngine.writeWav(take.samples, sampleRate: take.sampleRate, to: dir.appendingPathComponent(stem + ".wav"))) != nil else { return }
+            let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = [.prettyPrinted]
+            let e = Entry(file: stem + ".wav", date: Date(), expected: line, sung: sung, heard: report.heardText, score: report.score, report: report)
+            try? enc.encode(e).write(to: dir.appendingPathComponent(stem + ".json"))
+            // tiene le ultime 300 prove
+            let wavs = ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".wav") }.sorted()
+            for old in wavs.dropLast(300) {
+                try? fm.removeItem(at: dir.appendingPathComponent(old))
+                try? fm.removeItem(at: dir.appendingPathComponent(old.replacingOccurrences(of: ".wav", with: ".json")))
+            }
+        }
     }
 }
