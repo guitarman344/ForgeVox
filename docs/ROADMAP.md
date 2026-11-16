@@ -47,8 +47,11 @@ Fatto:
 - Allineamento di parole e fonemi con diagnosi degli errori, modalità parlato/cantato, riepilogo.
 - Prototipo di misura con voci sintetiche: 94% per la voce inglese, 58% per quella italiana.
 
+Nella 0.4.1: motore "suono per suono" con due giudici per ipotesi (modello a fonemi e Whisper) in un aiutante Python locale. Sul corpus sintetico trova l'88% degli errori, contro il 43% del solo riconoscitore.
+
 **Manca:**
-- L'allineamento forzato a livello di fonema sull'audio: oggi la diagnosi passa dalle parole riconosciute.
+- I modelli dentro l'app (Core ML) al posto dell'aiutante Python, per poterla distribuire.
+- Le consonanti finali cadute, ancora deboli (8 su 12).
 - La prova su 10 frasi cantate dalla voce vera, per tarare tolleranze e modalità canto.
 - Il canto della riga sopra la base del brano.
 

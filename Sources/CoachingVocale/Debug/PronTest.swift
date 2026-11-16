@@ -90,6 +90,11 @@ enum PronBench {
         guard let data = try? Data(contentsOf: base.appendingPathComponent(name)),
               let items = try? JSONDecoder().decode([Item].self, from: data) else { return }
         var outs: [Out] = []
+        let judge = PronunciationJudge()
+        if ProcessInfo.processInfo.environment["VOXFORGE_PRONBENCH_JUDGE"] != nil {
+            judge.start()
+            for _ in 0..<600 where judge.status == .loading { try? await Task.sleep(nanoseconds: 100_000_000) }
+        }
         for it in items {
             var heard: [HeardWord] = []
             var err: String?
@@ -101,13 +106,18 @@ enum PronBench {
                     heard = try await SpeechEngine.recognize(a.samples, sampleRate: a.sampleRate)
                 } catch { err = error.localizedDescription }
             }
-            let r = PronunciationScorer.score(expected: Lyrics.words(it.expected), heard: heard, lexicon: lexicon, sung: false)
+            var r = PronunciationScorer.score(expected: Lyrics.words(it.expected), heard: heard, lexicon: lexicon, sung: false)
+            if judge.isReady {
+                let found = await judge.judge(wav: base.appendingPathComponent(it.file), words: r.words.map(\.word.key))
+                r = PronunciationScorer.merge(r, findings: found)
+            }
             outs.append(Out(id: it.id, heard: r.heardText, score: r.score,
                             words: r.words.map { WordOut(key: $0.word.key, grade: $0.grade.rawValue, heard: $0.heard, kinds: $0.issues.compactMap { $0.kind?.rawValue }) },
                             error: err))
         }
         let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted]
-        let outName = name.replacingOccurrences(of: "manifest", with: "results")
+        let outName = name.replacingOccurrences(of: "manifest", with: judge.isReady ? "results_giudici" : "results")
+        judge.stop()
         try? enc.encode(outs).write(to: base.appendingPathComponent(outName))
     }
 }

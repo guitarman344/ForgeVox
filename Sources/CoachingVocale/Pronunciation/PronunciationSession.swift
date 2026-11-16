@@ -26,6 +26,16 @@ final class PronunciationSession: ObservableObject {
     private var textID: UUID?
     var lexicon: () -> Lexicon? = { nil }
     let examples = SpeechExamples()
+    /// Giudici suono per suono (aiutante Python); senza, resta il motore base.
+    let judge = PronunciationJudge()
+    @Published private(set) var engine: PronunciationJudge.Status = .off
+
+    /// Avvia l'aiutante la prima volta che serve.
+    func prepareEngine() {
+        guard !demo else { return }
+        judge.onStatus = { [weak self] s in self?.engine = s }
+        judge.start()
+    }
     var demo = false
 
     private var startedAt: CFTimeInterval = 0
@@ -82,7 +92,15 @@ final class PronunciationSession: ObservableObject {
         Task {
             do {
                 let heard = try await SpeechEngine.recognize(take.samples, sampleRate: take.sampleRate)
-                let r = await Task.detached { PronunciationScorer.score(expected: Lyrics.words(line), heard: heard, lexicon: lex, sung: sung) }.value
+                var r = await Task.detached { PronunciationScorer.score(expected: Lyrics.words(line), heard: heard, lexicon: lex, sung: sung) }.value
+                if self.judge.isReady {
+                    let wav = FileManager.default.temporaryDirectory.appendingPathComponent("voxforge-giudice-\(UUID().uuidString).wav")
+                    if (try? SpeechEngine.writeWav(take.samples, sampleRate: take.sampleRate, to: wav)) != nil {
+                        let found = await self.judge.judge(wav: wav, words: r.words.map(\.word.key))
+                        r = PronunciationScorer.merge(r, findings: found)
+                        try? FileManager.default.removeItem(at: wav)
+                    }
+                }
                 if let tid { self.onReport?(r, line, tid) }
                 PronunciationArchive.save(take, line: line, sung: sung, report: r)
                 if let first = r.words.firstIndex(where: { $0.grade == .wrong || $0.grade == .missed }) {

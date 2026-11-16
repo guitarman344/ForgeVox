@@ -30,7 +30,15 @@ App nativa per macOS (SwiftUI) che ascolta la tua voce dal microfono, rileva la 
 - **Parlato o cantato**: nel canto le vocali modificate per stile (ship → sheep, I → Ah) pesano meno.
 - **Riepilogo** degli errori più frequenti sul testo.
 
-Limite onesto: il riconoscimento capisce parole, non singoli suoni. Se una parola esce giusta è comprensibile, non per forza perfetta. Il giudizio è indicativo.
+**Aggiornamento 0.4.1, motore "suono per suono"**: un riconoscitore corregge gli errori da solo (sente "I sink of you" e scrive "I think of you"), quindi da solo trova meno di metà degli errori. Ora due giudici lavorano per ipotesi, chiedendosi per ogni parola delicata "ha detto think o sink?":
+- un modello a fonemi (wav2vec2) per TH, H aspirata, R vibrata, G dopo /ŋ/, vocale aggiunta e vocali brevi/lunghe;
+- Whisper, corretto dalla sua preferenza linguistica, per gli scambi che danno un'altra parola vera (ship/sheep, bad/bed, cold/coal).
+
+Sul corpus di prova sintetico gli errori trovati passano dal 43% all'88%. I giudici girano in un aiutante Python locale (`Support/pronuncia/pron_judge.py`), con modelli già scaricati e senza rete. Se l'aiutante non parte, l'app resta sul motore base e lo indica accanto al selettore Parlato/Cantato. Dettagli e misure in [research/pronuncia/README.md](research/pronuncia/README.md).
+
+L'audio di ogni prova resta sul Mac in `~/Library/Application Support/VoxForge/Pronuncia/registrazioni` (le ultime 300), per tarare il motore sulla voce vera.
+
+Limite onesto: le soglie sono tarate su voci sintetiche. Il giudizio è indicativo finché non è verificato sulla voce cantata reale.
 
 ![Registrazione di una riga](docs/screens/pronunciarec.png)
 
@@ -117,7 +125,7 @@ Sources/
     Music.swift         note, MIDI, Hz, cent
   CoachingVocale/       app SwiftUI per macOS
     Audio/              Core Audio (dispositivi), AVAudioEngine (cattura), modello live, pianoforte guida, riproduzione dei brani, metronomo
-    Pronunciation/      archivio dei testi, riconoscimento vocale locale, sessione di registrazione, esempi audio
+    Pronunciation/      archivio dei testi, riconoscimento vocale locale, aiutante dei giudici, sessione di registrazione, esempi audio
     Songs/              archivio dei brani, importazione e analisi, sessione di canto
     Test/               test in 4 fasi, sessione di riscaldamento, archivi di profili ed esercizi
     Views/              tema, barra laterale, orb, grafico, schede, risultati, progressi

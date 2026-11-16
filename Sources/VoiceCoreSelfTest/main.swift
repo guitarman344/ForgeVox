@@ -440,6 +440,18 @@ if let dictText = try? String(contentsOfFile: "Support/cmudict.dict", encoding: 
     check(miss.words[2].grade == .missed && miss.words[3].grade == .good && miss.score == 75, "Parola saltata segnata, le altre giuste (\(miss.score)%)")
     let sum = PronunciationScorer.summary([th, hh, ae, run("the end", "de end")])
     check(sum.first?.kind == .th && sum.first?.count == 2, "Riepilogo: l'errore più frequente è il TH")
+    // fusione con i giudici suono per suono
+    let cleanRep = run("I think of you", "i think of you")
+    let mStrong = PronunciationScorer.merge(cleanRep, findings: [JudgeFinding(index: 1, kind: "th", desc: "θ→t", score: 8.6, strong: true, source: "fonemi")])
+    check(mStrong.words[1].grade == .wrong && mStrong.words[1].issues.first?.kind == .th && mStrong.score == 75 && mStrong.words[0].grade == .good,
+          "Giudice a fonemi: il riconoscitore aveva corretto \"think\", ora è rossa (\(mStrong.words[1].issues.first?.text ?? "—"))")
+    let mWeak = PronunciationScorer.merge(cleanRep, findings: [JudgeFinding(index: 1, kind: "th", desc: "sink", score: 1.4, strong: false, source: "whisper", heardAs: "sink")])
+    check(mWeak.words[1].grade == .unclear && mWeak.words[1].heard == "think" && mWeak.score == 90, "Errore debole → parola gialla (\(mWeak.score)%)")
+    let shipSungRep = run("on a ship", "on a ship", sung: true)
+    let mSung = PronunciationScorer.merge(shipSungRep, findings: [JudgeFinding(index: 2, kind: "shortLong", desc: "ɪ→iː", score: 6, strong: true, source: "fonemi")])
+    check(mSung.words[2].grade == .unclear, "Vocale allungata nel canto: errore forte ma tollerato → gialla")
+    let mKeep = PronunciationScorer.merge(th, findings: [JudgeFinding(index: 1, kind: "th", desc: "θ→s", score: 1.2, strong: false, source: "fonemi")])
+    check(mKeep.words[1].grade == .wrong && mKeep.words[1].issues.filter { $0.kind == .th }.count == 1, "Un errore debole non migliora un giudizio già rosso, senza doppioni")
     check(Lyrics.lines("[Chorus]\nHello there\n\n  Goodbye  ") == ["Hello there", "Goodbye"] && Lyrics.normalize("“Dreamin’,") == "dreamin'"
           && lex.lookup("dreamin'").first?.phones.last?.symbol == "NG", "Testo: righe, punteggiatura e forme come dreamin'")
 } else {

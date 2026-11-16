@@ -499,3 +499,65 @@ public enum PronunciationScorer {
         return c.map { ($0.key, $0.value) }.sorted { $0.count != $1.count ? $0.count > $1.count : $0.kind.weight > $1.kind.weight }
     }
 }
+
+// MARK: - Giudizio suono per suono (aiutante esterno)
+
+/// Un errore trovato dai giudici per ipotesi (modello a fonemi e Whisper): vedi Support/pronuncia/pron_judge.py.
+public struct JudgeFinding: Hashable, Codable {
+    /// Indice tra le parole valutate della riga.
+    public let index: Int
+    public let kind: String
+    public let desc: String
+    public let score: Double
+    public let strong: Bool
+    public let source: String
+    public let heardAs: String?
+    public init(index: Int, kind: String, desc: String, score: Double, strong: Bool, source: String, heardAs: String? = nil) {
+        self.index = index; self.kind = kind; self.desc = desc; self.score = score; self.strong = strong; self.source = source; self.heardAs = heardAs
+    }
+
+    /// Spiegazione in italiano.
+    public func text(_ k: Pitfall) -> String {
+        let pre = heardAs.map { "È suonata come \"\($0)\". " } ?? ""
+        let parts = desc.components(separatedBy: "→")
+        switch k {
+        case .th:
+            if parts.count == 2, heardAs == nil { return "Il TH /\(parts[0])/ è uscito come /\(parts[1])/: punta della lingua tra i denti." }
+            return pre + "Il TH va con la lingua tra i denti, non come T, D o S."
+        case .h: return pre + "Manca la H aspirata: soffia prima della vocale."
+        case .shortLong:
+            if desc.hasSuffix("→iː") || desc.hasSuffix("→uː") { return "La vocale breve è uscita lunga (\(desc)): tienila corta e rilassata." }
+            if desc.hasSuffix("→ɪ") || desc.hasSuffix("→ʊ") { return "La vocale lunga è uscita corta (\(desc)): allungala e tendila." }
+            return pre + "Attenzione alla lunghezza della vocale: breve e rilassata oppure lunga e tesa."
+        case .ae: return pre + "La /æ/ è uscita chiusa, come /ɛ/: apri di più la bocca."
+        case .strut: return pre + "La /ʌ/ è uscita come un'altra vocale: è una a breve e centrale, non leggere la lettera."
+        case .r: return "R \(desc.contains("battuta") ? "battuta" : "vibrata") all'italiana: tieni la lingua arretrata, senza farla toccare il palato."
+        case .ng: return "Si sente una G dopo /ŋ/: resta sul suono nasale."
+        case .addedVowel: return "C'è una vocale in più dopo l'ultima consonante: chiudi netto."
+        case .finalConsonant: return pre + "La consonante finale si perde: chiudila bene."
+        default: return pre + k.title + "."
+        }
+    }
+}
+
+extension PronunciationScorer {
+    /// Aggiunge al resoconto gli errori trovati suono per suono. Un errore forte rende la parola rossa,
+    /// uno debole (o un tipo tollerato nel canto) gialla; non migliora mai un giudizio già peggiore.
+    public static func merge(_ r: LineReport, findings: [JudgeFinding]) -> LineReport {
+        var words = r.words
+        func rank(_ g: WordResult.Grade) -> Int { g == .good ? 0 : g == .unclear ? 1 : 2 }
+        for f in findings {
+            guard words.indices.contains(f.index), let kind = Pitfall(rawValue: f.kind) else { continue }
+            let w = words[f.index]
+            guard w.grade != .unknown else { continue }
+            let relaxed = r.sung && kind.relaxedWhenSung
+            let g: WordResult.Grade = f.strong && !relaxed ? .wrong : .unclear
+            var issues = w.issues.filter { $0.kind != kind && !($0.kind == nil && w.grade != .missed && w.grade != .wrong) }
+            issues.insert(.init(kind: kind, text: f.text(kind) + (relaxed ? " Nel canto si tollera." : "")), at: 0)
+            words[f.index] = WordResult(word: w.word, grade: rank(g) > rank(w.grade) ? g : w.grade, heard: w.heard ?? f.heardAs, issues: issues)
+        }
+        let scored = words.filter { $0.grade != .unknown }
+        let pts = scored.reduce(0.0) { $0 + ($1.grade == .good ? 1 : $1.grade == .unclear ? 0.6 : 0) }
+        return LineReport(words: words, heardText: r.heardText, score: scored.isEmpty ? 0 : Int((100 * pts / Double(scored.count)).rounded()), sung: r.sung)
+    }
+}

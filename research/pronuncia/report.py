@@ -75,3 +75,6 @@ p = os.path.join(corpus, "hyp_gop.json")
 if os.path.exists(p):
     for tau in (0, 1, 2, 3):
         table(f"E. Giudice a fonemi (wav2vec2 CTC), soglia {tau:+d}", hyp_rows(p, tau))
+
+p = os.path.join(corpus, "results_giudici.json")
+if os.path.exists(p): table("G. Nell'app: riconoscitore del Mac + giudici suono per suono (motore nuovo, percorso completo)", open_rows(p))

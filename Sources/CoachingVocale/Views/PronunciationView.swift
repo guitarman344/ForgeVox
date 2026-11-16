@@ -78,6 +78,7 @@ struct PronunciationScreen: View {
             Spacer(minLength: 0)
         }
         .padding(28)
+        .onAppear { pron.prepareEngine() }
     }
 }
 
@@ -215,6 +216,7 @@ struct PronDetail: View {
             }
             .layoutPriority(1)
             Spacer()
+            enginePill
             Picker("", selection: $pron.sung) { Text("Parlato").tag(false); Text("Cantato").tag(true) }
                 .pickerStyle(.segmented).frame(width: 170)
                 .help("Nel canto le vocali modificate per stile (ship → sheep, I → Ah) pesano meno")
@@ -226,6 +228,24 @@ struct PronDetail: View {
                 a.addButton(withTitle: "Elimina"); a.addButton(withTitle: "Annulla")
                 if a.runModal() == .alertFirstButtonReturn { store.delete(text) }
             } label: { Image(systemName: "trash") }.buttonStyle(GhostButtonStyle()).help("Elimina il testo")
+        }
+    }
+}
+
+extension PronDetail {
+    /// Stato del motore: giudici suono per suono oppure solo il riconoscimento di base.
+    @ViewBuilder var enginePill: some View {
+        switch pron.engine {
+        case .ready(let phone, let whisper):
+            Label(phone && whisper ? "Suono per suono" : "Suono per suono (parziale)", systemImage: "waveform.badge.magnifyingglass")
+                .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.good)
+                .help(phone && whisper ? "Attivi il giudice a fonemi (TH, H, R, vocali) e Whisper (parole scambiate)." : (phone ? "Attivo solo il giudice a fonemi." : "Attivo solo Whisper: manca il modello a fonemi (disco esterno scollegato?)."))
+        case .loading:
+            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Carico i modelli…").font(.system(size: 11.5)).foregroundStyle(Theme.text3) }
+        case .unavailable(let why):
+            Label("Motore base", systemImage: "exclamationmark.circle").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.warn).help(why)
+        case .off:
+            EmptyView()
         }
     }
 }

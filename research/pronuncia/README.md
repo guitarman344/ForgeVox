@@ -46,6 +46,21 @@ Prova con accento vero (voce italiana Alice contro Samantha, 8 frasi, soglia 2):
 
 Nota pratica: il modello è in formato pickle e si carica solo con PyTorch 2.6 o successivo (`~/ComfyUI/.venv`). Whisper gira nell'altro ambiente (`~/Documents/ComfyUI/.venv`). La cache di Hugging Face sta sul disco esterno Lexar.
 
+## Nell'app (0.4.1)
+
+L'aiutante `Support/pronuncia/pron_judge.py` contiene i due giudici con le soglie qui sopra. L'app lo avvia aprendo la sezione Pronuncia (`PronunciationJudge.swift`), gli passa l'audio e le parole attese e fonde i risultati con quelli del riconoscitore (`PronunciationScorer.merge`). Configurazione in `~/Library/Application Support/VoxForge/Pronuncia/motore.json` (percorso di Python e cartelle dei modelli).
+
+Misura del percorso completo attraverso l'app (`VOXFORGE_PRONBENCH_JUDGE=1`):
+
+| | Errori trovati | Tipo giusto | Falsi sulla parola | Falsi sulle altre |
+|---|---|---|---|---|
+| Motore base (A) | 43% | 44% | 2% | 6% |
+| **Motore nuovo (G)** | **88%** | **96%** | **5%** | **7%** |
+
+Motore nuovo per condizione: parlato 97%, cantato simulato 81%, con musica 84%.
+Per tipo: vocali brevi/lunghe 24/24, TH 25/30, H 17/18, /æ/ 10/12, consonante finale 8/12.
+I falsi allarmi sulle altre parole vengono quasi tutti dal riconoscitore di base nella condizione con musica, che nell'uso reale non c'è.
+
 ## Limiti di questi numeri
 
 - Voci sintetiche, non una persona. Il "cantato" è un parlato rallentato: niente note tenute, vibrato o vocali modificate.
