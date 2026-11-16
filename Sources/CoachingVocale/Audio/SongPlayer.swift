@@ -42,6 +42,13 @@ final class SongPlayer {
     private let guideNode = AVAudioPlayerNode()
     private let clickNode = AVAudioPlayerNode()
     private let voiceNode = AVAudioPlayerNode()
+    // cambio di tonalità di base e guida audio (inserito solo se serve)
+    private let backingPitch = AVAudioUnitTimePitch()
+    private let guidePitch = AVAudioUnitTimePitch()
+    /// Semitoni di trasporto: va impostato prima di `load`.
+    var transpose: Int = 0
+    /// Ritardo introdotto dal cambio di tonalità (s): clic, pianoforte e voce registrata vanno spostati di altrettanto.
+    var pitchDelay: Double { transpose != 0 ? backingPitch.latency : 0 }
     private var voice: AVAudioFile?
     private let piano = AVAudioUnitSampler()
     private var backing: AVAudioFile?
@@ -58,6 +65,7 @@ final class SongPlayer {
         clickFormat = AVAudioFormat(standardFormatWithSampleRate: sr > 0 ? sr : 48000, channels: 1)!
         for n in [backingNode, guideNode, clickNode, voiceNode] { engine.attach(n) }
         engine.attach(piano)
+        engine.attach(backingPitch); engine.attach(guidePitch)
         engine.connect(clickNode, to: engine.mainMixerNode, format: clickFormat)
         engine.connect(piano, to: engine.mainMixerNode, format: nil)
         for l in [MetronomeClick.Level.accent, .beat, .sub] { clickBuffers[l] = ClickSynth.buffer(l, format: clickFormat, gain: 0.8) }
@@ -80,8 +88,21 @@ final class SongPlayer {
         guide = g.flatMap { try? AVAudioFile(forReading: $0) }
         engine.disconnectNodeOutput(backingNode)
         engine.disconnectNodeOutput(guideNode)
-        if let f = backing { engine.connect(backingNode, to: engine.mainMixerNode, format: f.processingFormat) }
-        if let f = guide { engine.connect(guideNode, to: engine.mainMixerNode, format: f.processingFormat) }
+        engine.disconnectNodeOutput(backingPitch)
+        engine.disconnectNodeOutput(guidePitch)
+        backingPitch.pitch = Float(transpose * 100); guidePitch.pitch = Float(transpose * 100)
+        if let f = backing {
+            if transpose != 0 {
+                engine.connect(backingNode, to: backingPitch, format: f.processingFormat)
+                engine.connect(backingPitch, to: engine.mainMixerNode, format: f.processingFormat)
+            } else { engine.connect(backingNode, to: engine.mainMixerNode, format: f.processingFormat) }
+        }
+        if let f = guide {
+            if transpose != 0 {
+                engine.connect(guideNode, to: guidePitch, format: f.processingFormat)
+                engine.connect(guidePitch, to: engine.mainMixerNode, format: f.processingFormat)
+            } else { engine.connect(guideNode, to: engine.mainMixerNode, format: f.processingFormat) }
+        }
     }
 
     /// Avvia la riproduzione. I clic del conteggio cadono sui movimenti del brano (`beats`, istanti in s)
@@ -96,9 +117,10 @@ final class SongPlayer {
         let at = AVAudioTime(hostTime: startHost)
 
         let csr = clickFormat.sampleRate
+        let pd = pitchDelay                                   // i clic aspettano la base, che esce in ritardo dal cambio di tonalità
         for (i, t) in countIn.enumerated() {
             if let b = clickBuffers[i == 0 ? .accent : .beat] {
-                clickNode.scheduleBuffer(b, at: AVAudioTime(sampleTime: AVAudioFramePosition((t - origin) * csr), atRate: csr))
+                clickNode.scheduleBuffer(b, at: AVAudioTime(sampleTime: AVAudioFramePosition((t - origin + pd) * csr), atRate: csr))
             }
         }
         if let f = backing {
@@ -126,7 +148,7 @@ final class SongPlayer {
             n.play(at: at)
         }
         let latency = engine.outputNode.presentationLatency
-        let zeroWall = AVAudioTime.seconds(forHostTime: startHost) - origin + latency
+        let zeroWall = AVAudioTime.seconds(forHostTime: startHost) - origin + latency + pd
 
         if let mel = pianoMelody { schedulePiano(mel, from: from, to: to, zeroWall: zeroWall, latency: latency) }
         return zeroWall
@@ -176,12 +198,12 @@ final class SongPlayer {
             let count = AVAudioFrameCount(max(0, min(Double(f.length), (to - voiceStart) * sr) - Double(first)))
             if count > 0 {
                 voiceNode.scheduleSegment(f, startingFrame: first, frameCount: count,
-                                          at: AVAudioTime(sampleTime: AVAudioFramePosition(max(0, -vFrom) * sr), atRate: sr))
+                                          at: AVAudioTime(sampleTime: AVAudioFramePosition((max(0, -vFrom) + pitchDelay) * sr), atRate: sr))
             }
         }
         for n in [backingNode, voiceNode] where engine.outputConnectionPoints(for: n, outputBus: 0).count > 0 { n.play(at: at) }
         let latency = engine.outputNode.presentationLatency
-        let zeroWall = AVAudioTime.seconds(forHostTime: startHost) - from + latency
+        let zeroWall = AVAudioTime.seconds(forHostTime: startHost) - from + latency + pitchDelay
         if let mel = pianoMelody { schedulePiano(mel, from: from, to: to, zeroWall: zeroWall, latency: latency) }
         return zeroWall
     }

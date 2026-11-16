@@ -38,7 +38,7 @@ Progetto iniziale:
 - **Report**: grafico della melodia con la voce sovrapposta e le note colorate (verde, giallo, rosso).
 - **Metronomo intelligente**: BPM rilevati in automatico dalla base, conteggio iniziale e tap tempo.
 
-## v0.4 — Pronuncia inglese per italiani ⭐ ✅ (questa versione)
+## v0.4 — Pronuncia inglese per italiani ⭐ ✅
 
 Fatto:
 - Testo dell'utente.
@@ -74,7 +74,18 @@ Progetto iniziale:
 
 Tecnica: è il pezzo più rischioso. Prima di costruire l'interfaccia conviene un prototipo da riga di comando che misuri l'accuratezza su 10 frasi cantate.
 
-## v0.5 — Cover, karaoke e inediti
+## v0.5 — Cover, karaoke e inediti ✅ (questa versione)
+
+Fatto: separazione di voce e base con Hybrid Demucs in locale, brano karaoke con base, guida e melodia ricavata dalla voce, cambio di tonalità di base, guida e melodia con il trasporto consigliato applicabile in un clic.
+
+**Manca:**
+- Il cambio di tempo.
+- La prova con brani veri: qualità della separazione, melodia ricavata da voci con cori, ritardo del cambio di tonalità.
+- Per gli inediti: testo e accordi dentro il brano.
+- I modelli dentro l'app (Core ML) al posto dell'aiutante Python.
+
+Progetto iniziale:
+
 
 - **Separazione delle tracce** dal tuo file audio con Demucs (htdemucs), eseguito in locale. Le strade possibili sono un helper Python incluso nell'app o una conversione in CoreML.
 - **Melodia di riferimento** ricavata dalla voce separata (pYIN o CREPE), poi quantizzata in note.

@@ -8,6 +8,17 @@ App nativa per macOS (SwiftUI) che ascolta la tua voce dal microfono, rileva la 
 
 ## Cosa fa
 
+### Versione 0.5: cover e karaoke
+
+![Cover e karaoke](docs/screens/karaokerun.png)
+
+- **Separazione di voce e base** da un tuo file audio, con Hybrid Demucs eseguito in locale. Sul Mac di sviluppo un brano di 13 secondi si separa in poco più di 2 secondi.
+- **Brano karaoke pronto**: la base senza voce diventa la base del brano, la voce isolata diventa la guida a volume regolabile, e da quella voce si ricava la melodia da seguire. BPM e tonalità come per gli altri brani. Poi lo canti in Analisi brani, con punteggio, resoconto e riascolto.
+- **Cambio di tonalità** da -12 a +12 semitoni, in Analisi brani: base, guida e melodia si spostano insieme, e il trasporto consigliato per la tua estensione si applica con un clic.
+- L'app lavora solo sui file che scegli tu, non contiene né scarica brani, e tutto resta sul Mac.
+
+Limiti: la separazione non è perfetta (cori e doppie voci possono confondere la melodia) e oltre 4 semitoni la base trasportata può suonare innaturale. Il cambio di tempo non c'è ancora.
+
 ### Versione 0.4: pronuncia inglese per italiani
 
 ![Pronuncia inglese](docs/screens/pronuncia.png)
@@ -128,6 +139,7 @@ Sources/
   CoachingVocale/       app SwiftUI per macOS
     Audio/              Core Audio (dispositivi), AVAudioEngine (cattura), modello live, pianoforte guida, riproduzione dei brani, metronomo
     Pronunciation/      archivio dei testi, riconoscimento vocale locale, aiutante dei giudici, sessione di registrazione, esempi audio
+    Songs/SeparationEngine.swift  separazione voce/base (aiutante Python) e conversioni audio
     Songs/              archivio dei brani, importazione e analisi, sessione di canto
     Test/               test in 4 fasi, sessione di riscaldamento, archivi di profili ed esercizi
     Views/              tema, barra laterale, orb, grafico, schede, risultati, progressi
@@ -147,7 +159,7 @@ Test del motore con voci sintetiche (note da E2 a C6, profili di baritono e sopr
 swift run -c release VoiceCoreSelfTest
 ```
 
-Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `soon`, `warmup`, `warmuprun`, `warmupdone`, `songsempty`, `songs`, `songrun`, `songreport`, `latency`, `metronome`, `pronunciaempty`, `pronuncia`, `pronunciarec`):
+Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `karaoke`, `karaokerun`, `warmup`, `warmuprun`, `warmupdone`, `songsempty`, `songs`, `songrun`, `songreport`, `latency`, `metronome`, `pronunciaempty`, `pronuncia`, `pronunciarec`):
 
 ```bash
 VOXFORGE_DEMO=result build/VoxForge.app/Contents/MacOS/CoachingVocale
@@ -188,6 +200,9 @@ I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.
 
 - **Pronuncia**: il dizionario è CMUdict (Carnegie Mellon University, licenza BSD, `Support/CMUDICT-LICENSE`), circa 126.000 parole con la pronuncia in ARPAbet, convertita in IPA. Il riconoscimento usa `SFSpeechRecognizer` in inglese (Stati Uniti) con `requiresOnDeviceRecognition`, quindi l'audio non lascia il Mac. Il testo atteso e quello riconosciuto si allineano parola per parola con la programmazione dinamica, usando come costo la distanza fonetica. Per ogni parola sbagliata si allineano i fonemi, e le differenze vengono tradotte negli errori tipici: TH → T/D/S/F, H caduta, IY ↔ IH, AE → EH, vocale aggiunta e così via. Se la parola capita è troppo diversa, l'app non inventa una diagnosi.
 - **Prototipo di misura** (`VOXFORGE_PRONTEST=report.txt`, vedi [docs/prototipo-pronuncia.txt](docs/prototipo-pronuncia.txt)): le stesse 10 frasi lette dalla voce inglese Samantha ottengono una media del 94%; lette dalla voce italiana Alice ottengono il 58%. Il riconoscitore ha colto per esempio "three" → "to" (TH) e "love" → "flow" (/ʌ/). Sono voci sintetiche: la taratura vera va fatta sulla voce cantata reale.
+
+- **Separazione**: `Support/karaoke/separate.py` usa l'architettura Hybrid Demucs inclusa in torchaudio con i pesi `hdemucs_high_trained.pt` (319 MB, in `~/Library/Application Support/VoxForge/modelli`). Lavora a blocchi di 10 s con 1 s di sovrapposizione, sulla GPU del Mac quando disponibile. L'app converte il file in WAV, lancia lo script, poi salva le due tracce in AAC e crea il brano.
+- **Cambio di tonalità**: `AVAudioUnitTimePitch` su base e guida. L'unità introduce un ritardo (circa 93 ms): clic, pianoforte e voce registrata vengono spostati di altrettanto.
 
 ## Avvertenze
 

@@ -26,7 +26,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .metronome: return "metronome"
         }
     }
-    var available: Bool { self != .karaoke }
+    var available: Bool { true }
 }
 
 /// Stato dell'interfaccia (al posto di @State, che con i soli Command Line Tools non compila).
@@ -46,6 +46,7 @@ struct ContentView: View {
     @EnvironmentObject var metro: MetronomeEngine
     @EnvironmentObject var pstore: PronunciationStore
     @EnvironmentObject var pron: PronunciationSession
+    @EnvironmentObject var sep: SeparationEngine
     @StateObject private var ui = UIState()
 
     var body: some View {
@@ -64,6 +65,7 @@ struct ContentView: View {
                     case .songs: SongsScreen()
                     case .metronome: MetronomeScreen()
                     case .pronunciation: PronunciationScreen()
+                    case .karaoke: KaraokeScreen()
                     default: ComingSoonScreen(section: ui.section)
                     }
                 }
@@ -114,6 +116,11 @@ struct ContentView: View {
             NSApp.terminate(nil)
             return
         }
+        if let file = ProcessInfo.processInfo.environment["VOXFORGE_KARAOKETEST"], let out = ProcessInfo.processInfo.environment["VOXFORGE_KARAOKETEST_OUT"] {
+            await KaraokeTest.run(file: file, out: out, sep: sep, lib: songs)
+            NSApp.terminate(nil)
+            return
+        }
         if let path = ProcessInfo.processInfo.environment["VOXFORGE_PRONTEST"] {
             pstore.loadLexiconNow()
             if let lex = pstore.lexicon { await PronTest.run(to: path, lexicon: lex) }
@@ -131,7 +138,12 @@ struct ContentView: View {
                 session.show(DemoMode.sampleResult())
             case "history":
                 store.useDemo(DemoMode.sampleHistory()); ui.section = .history
-            case "soon":
+            case "karaoke", "karaokerun":
+                var list = DemoMode.sampleSongs()
+                list[0].title = "La mia cover (demo)"; list[0].origin = "separazione"; list[0].guideKind = .audio; list[0].transposeSemis = -3
+                list[1].origin = "separazione"
+                songs.useDemo(list)
+                if scenario == "karaokerun" { sep.showDemo(progress: 0.62, title: "Nuova cover.m4a") } else { sep.demo = true }
                 ui.section = .karaoke
             case "songsempty":
                 songs.useDemo([]); ui.section = .songs
@@ -200,9 +212,7 @@ struct Sidebar: View {
             sectionLabel("Allenamento")
             ForEach([AppSection.profile, .warmup, .history]) { item($0) }
             sectionLabel("Brani").padding(.top, 14)
-            ForEach([AppSection.songs, .pronunciation, .metronome]) { item($0) }
-            sectionLabel("In arrivo").padding(.top, 14)
-            ForEach([AppSection.karaoke]) { item($0) }
+            ForEach([AppSection.songs, .karaoke, .pronunciation, .metronome]) { item($0) }
 
             Spacer(minLength: 12)
             InputCard().padding(12)

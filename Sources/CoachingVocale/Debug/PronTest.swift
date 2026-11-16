@@ -121,3 +121,43 @@ enum PronBench {
         try? enc.encode(outs).write(to: base.appendingPathComponent(outName))
     }
 }
+
+/// Prova del percorso karaoke (VOXFORGE_KARAOKETEST=file, VOXFORGE_KARAOKETEST_OUT=report.txt):
+/// separa, crea il brano, controlla il cambio di tonalità a volume zero e cancella il brano di prova.
+@MainActor
+enum KaraokeTest {
+    static func run(file: String, out: String, sep: SeparationEngine, lib: SongLibrary) async {
+        var log = "Prova karaoke — \(Date())\n"
+        let t0 = Date()
+        let before = Set(lib.songs.map(\.id))
+        sep.start(file: URL(fileURLWithPath: file), title: "PROVA KARAOKE") { base, voce, title in
+            lib.importSong(title: title, backing: base, guide: voce, origin: "separazione")
+        }
+        for _ in 0..<3000 where sep.busy { try? await Task.sleep(nanoseconds: 100_000_000) }
+        log += "separazione: stato \(sep.state), \(String(format: "%.1f", Date().timeIntervalSince(t0))) s\n"
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        for _ in 0..<1200 where lib.busy != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+        if let s = lib.songs.first(where: { !before.contains($0.id) }) {
+            let dir = lib.folder(s)
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+            log += "brano: \(s.title), durata \(String(format: "%.1f", s.duration)) s, BPM \(s.bpm.map { String(format: "%.1f", $0) } ?? "–"), tonalità \(s.key?.name ?? "–"), note \(s.melody.count), origine \(s.origin ?? "–")\n"
+            log += "file: \(files.sorted())\n"
+            // cambio di tonalità: -3 semitoni, a volume zero
+            let p = SongPlayer()
+            p.transpose = -3
+            p.load(backing: lib.url(s, s.backingFile), guideAudio: lib.url(s, s.guideFile))
+            p.backingVolume = 0; p.guideVolume = 0
+            let z = p.start(from: 0, to: 2, countIn: [], pianoMelody: nil, guideOffset: 0)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            log += "cambio di tonalità: avviato (zero \(z > 0)), ritardo dell'unità \(String(format: "%.1f", p.pitchDelay * 1000)) ms\n"
+            p.stop()
+            var t = s; t.transposeSemis = -3
+            log += "melodia trasportata: prima nota \(s.reference.first?.midi ?? -1) → \(t.reference.first?.midi ?? -1), tonalità \(t.currentKey?.name ?? "–")\n"
+            try? FileManager.default.removeItem(at: dir)
+            log += "brano di prova cancellato: \(!FileManager.default.fileExists(atPath: dir.path))\n"
+        } else {
+            log += "ERRORE: nessun brano creato (\(lib.error ?? "nessun messaggio"))\n"
+        }
+        try? log.write(toFile: out, atomically: true, encoding: .utf8)
+    }
+}

@@ -113,6 +113,7 @@ final class SongSession: ObservableObject {
         let guideAudio = s.guideKind == .audio ? s.guideFile.map { folder.appendingPathComponent($0) } : nil
         if !demo {
             recorder?.arm(maxSeconds: to - min(from, countIn.first ?? from) + 6)
+            player.transpose = s.transpose
             player.load(backing: backing, guideAudio: guideAudio)
             applyVolumes()
             // con una guida MIDI suona il pianoforte; senza base il pianoforte fa anche da accompagnamento
@@ -286,6 +287,7 @@ final class SongSession: ObservableObject {
         if demo { zeroWall = CACurrentMediaTime() - startT; reviewEnd = range.upperBound; reviewing = true; playhead = startT; startTimer(); return }
         let dir = SongLibrary.root.appendingPathComponent(s.id.uuidString)
         let backing = s.backingFile.map { dir.appendingPathComponent($0) }
+        player.transpose = s.transpose
         player.load(backing: backing, guideAudio: nil)
         player.backingVolume = Float(reviewBackingVolume)
         player.guideVolume = Float(reviewBackingVolume)
@@ -319,6 +321,7 @@ final class SongSession: ObservableObject {
         if demo { cal = .done(LatencyCalibrator.Result(latency: 0.0312, spread: 0.0021, matched: 12, total: 12)); return }
         guard CACurrentMediaTime() - lastFrameWall < 0.5, let recorder else { cal = .done(nil); return }
         frameOffset = nil
+        player.transpose = 0
         player.load(backing: nil, guideAudio: nil)
         recorder.arm(maxSeconds: 12)
         let last = calClicks.last!

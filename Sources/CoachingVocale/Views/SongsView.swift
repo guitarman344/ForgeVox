@@ -253,7 +253,9 @@ struct SongDetail: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(song.title).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 HStack(spacing: 6) {
-                    if let k = song.key { Pill(text: k.name, color: Theme.violet) }
+                    if let k = song.currentKey { Pill(text: k.name, color: Theme.violet) }
+                    if song.transpose != 0 { Pill(text: String(format: "%+d semitoni", song.transpose), color: Theme.accent) }
+                    if song.fromSeparation { Pill(text: "karaoke", color: Theme.accent2) }
                     if let b = song.bpm { Pill(text: "\(Int(b.rounded())) BPM", color: Theme.accent2) }
                     Pill(text: timeLabel(song.duration), color: Theme.text2)
                     Pill(text: "\(song.melody.count) note", color: Theme.text2)
@@ -316,12 +318,30 @@ struct SongDetail: View {
     }
 
     private var rangeCard: some View {
-        let fit = RangeAdvisor.fit(song.melody, range: range)
+        let fit = RangeAdvisor.fit(song.reference, range: range)
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Il brano e la tua voce").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+            HStack(spacing: 8) {
+                Text("Il brano e la tua voce").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Spacer()
+                Text("Tonalità").font(.system(size: 11.5)).foregroundStyle(Theme.text3)
+                Button("−") { setTranspose(song.transpose - 1) }.buttonStyle(GhostButtonStyle()).disabled(song.transpose <= -12)
+                Text(song.transpose == 0 ? "originale" : String(format: "%+d", song.transpose))
+                    .font(.system(size: 12.5, weight: .semibold).monospacedDigit()).foregroundStyle(song.transpose == 0 ? Theme.text2 : Theme.accent)
+                    .frame(minWidth: 58)
+                Button("+") { setTranspose(song.transpose + 1) }.buttonStyle(GhostButtonStyle()).disabled(song.transpose >= 12)
+            }
             if let fit {
                 RangeBar(fit: fit, range: range).frame(height: 46)
                 Text(rangeText(fit)).font(.system(size: 12.5)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
+                if fit.suggestedShift != 0 {
+                    Button { setTranspose(max(-12, min(12, song.transpose + fit.suggestedShift))) } label: {
+                        Label("Applica: \(shiftText(fit.suggestedShift))", systemImage: "arrow.up.arrow.down")
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                }
+                if song.transpose != 0 && song.backingFile != nil && abs(song.transpose) > 4 {
+                    Text("Oltre 4 semitoni la base trasportata può suonare innaturale.").font(.system(size: 11)).foregroundStyle(Theme.text3)
+                }
                 if store.profiles.isEmpty {
                     Text("Estensione stimata: fai il test del profilo per un consiglio preciso.").font(.system(size: 11)).foregroundStyle(Theme.text3)
                 }
@@ -329,6 +349,12 @@ struct SongDetail: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glass()
+    }
+
+    private func setTranspose(_ t: Int) {
+        var s = song
+        s.transposeSemis = t == 0 ? nil : t
+        lib.update(s)
     }
 
     private func rangeText(_ f: RangeFit) -> String {
@@ -342,7 +368,7 @@ struct SongDetail: View {
         if f.above > f.below { where_ = "Il \(Int((f.above * 100).rounded()))% è sopra la tua estensione sicura." }
         else if f.below > 0 { where_ = "Il \(Int((f.below * 100).rounded()))% è sotto la tua estensione sicura." }
         else { where_ = "Sta nella tua estensione, ma più in basso della zona comoda." }
-        return "\(span) \(where_) Ti starebbe meglio \(shiftText(f.suggestedShift))\(song.key.map { " (in \(transposed($0, f.suggestedShift)))" } ?? ""). Il cambio di tonalità della base arriva con la v0.5: per ora puoi cantarla \(abs(f.suggestedShift) >= 10 ? "un'ottava sotto" : "così, con prudenza sulle note estreme")."
+        return "\(span) \(where_) Ti starebbe meglio \(shiftText(f.suggestedShift))\(song.currentKey.map { " (in \(transposed($0, f.suggestedShift)))" } ?? "")."
     }
 
     private func shiftText(_ s: Int) -> String {

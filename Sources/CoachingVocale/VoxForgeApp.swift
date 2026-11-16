@@ -19,6 +19,7 @@ struct VoxForgeApp: App {
     @StateObject private var metro = MetronomeEngine()
     @StateObject private var pstore = PronunciationStore()
     @StateObject private var pron = PronunciationSession()
+    @StateObject private var sep = SeparationEngine()
 
     var body: some Scene {
         WindowGroup("VoxForge") {
@@ -33,6 +34,7 @@ struct VoxForgeApp: App {
                 .environmentObject(metro)
                 .environmentObject(pstore)
                 .environmentObject(pron)
+                .environmentObject(sep)
                 .frame(minWidth: 1180, minHeight: 760)
         }
         .windowStyle(.hiddenTitleBar)

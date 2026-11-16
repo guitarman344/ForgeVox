@@ -27,9 +27,20 @@ struct Song: Codable, Identifiable, Hashable {
     var key: MusicalKey?
     var duration: Double = 0
     var attempts: [SongAttempt] = []
+    /// Trasporto in semitoni applicato a base, guida e melodia (nil = tonalità originale).
+    var transposeSemis: Int?
+    /// "separazione" = base e guida ricavate da un file dell'utente (Cover e karaoke).
+    var origin: String?
 
-    /// Melodia nel tempo della base.
-    var reference: [TargetNote] { melody.map { TargetNote(midi: $0.midi, start: $0.start + guideOffset, end: $0.end + guideOffset) } }
+    var transpose: Int { transposeSemis ?? 0 }
+    var fromSeparation: Bool { origin == "separazione" }
+    /// Tonalità attuale, trasporto compreso.
+    var currentKey: MusicalKey? {
+        key.map { MusicalKey(tonic: (($0.tonic + transpose) % 12 + 12) % 12, minor: $0.minor, confidence: $0.confidence) }
+    }
+
+    /// Melodia nel tempo della base e nella tonalità scelta.
+    var reference: [TargetNote] { melody.map { TargetNote(midi: $0.midi + transpose, start: $0.start + guideOffset, end: $0.end + guideOffset) } }
     var phrases: [(first: Int, count: Int)] { SongScorer.phrases(reference) }
 
     /// BPM da usare: quello rilevato dalla base (con il raddoppio/dimezzamento scelto), altrimenti quello del MIDI.
@@ -162,9 +173,10 @@ final class SongLibrary: ObservableObject {
     }
 
     /// Crea un brano copiando i file nella cartella dell'app e analizzandoli.
-    func importSong(title: String, backing: URL?, guide: URL?) {
+    func importSong(title: String, backing: URL?, guide: URL?, origin: String? = nil) {
         guard backing != nil || guide != nil else { return }
         var s = Song(title: title.isEmpty ? (backing ?? guide)!.deletingPathExtension().lastPathComponent : title)
+        s.origin = origin
         do {
             try FileManager.default.createDirectory(at: folder(s), withIntermediateDirectories: true)
             if let b = backing {
