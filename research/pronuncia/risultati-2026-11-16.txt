@@ -75,3 +75,31 @@ C. Whisper base come giudice (ipotesi), soglia +2
   cantato     22% (7/32)   100% (7/7)        0% (0/32)          0% (0/132)
   musica      22% (7/32)   100% (7/7)        0% (0/32)          0% (0/132)
   tutte       23% (22/96) 100% (22/22)        0% (0/96)          0% (0/396)
+
+E. Giudice a fonemi (wav2vec2 CTC), soglia +0
+  condizione   trovati  tipo giusto  falsi bersaglio  falsi altre parole
+  parlato     78% (25/32)  88% (22/25)       16% (5/32)        12% (22/184)
+  cantato     75% (24/32)  79% (19/24)       12% (4/32)        10% (19/184)
+  musica      81% (26/32)  81% (21/26)       25% (8/32)        16% (29/184)
+  tutte       78% (75/96)  83% (62/75)      18% (17/96)        13% (70/552)
+
+E. Giudice a fonemi (wav2vec2 CTC), soglia +1
+  condizione   trovati  tipo giusto  falsi bersaglio  falsi altre parole
+  parlato     75% (24/32)  88% (21/24)        9% (3/32)        10% (19/184)
+  cantato     69% (22/32)  77% (17/22)        6% (2/32)        10% (19/184)
+  musica      72% (23/32)  83% (19/23)       16% (5/32)        12% (23/184)
+  tutte       72% (69/96)  83% (57/69)      10% (10/96)        11% (61/552)
+
+E. Giudice a fonemi (wav2vec2 CTC), soglia +2
+  condizione   trovati  tipo giusto  falsi bersaglio  falsi altre parole
+  parlato     66% (21/32)  86% (18/21)        9% (3/32)         9% (17/184)
+  cantato     56% (18/32)  72% (13/18)        6% (2/32)         9% (17/184)
+  musica      62% (20/32)  80% (16/20)        6% (2/32)         9% (16/184)
+  tutte       61% (59/96)  80% (47/59)        7% (7/96)         9% (50/552)
+
+E. Giudice a fonemi (wav2vec2 CTC), soglia +3
+  condizione   trovati  tipo giusto  falsi bersaglio  falsi altre parole
+  parlato     59% (19/32)  84% (16/19)        9% (3/32)         8% (14/184)
+  cantato     47% (15/32)  73% (11/15)        6% (2/32)         8% (14/184)
+  musica      47% (15/32)  80% (12/15)        6% (2/32)         7% (12/184)
+  tutte       51% (49/96)  80% (39/49)        7% (7/96)         7% (40/552)

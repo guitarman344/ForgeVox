@@ -24,6 +24,28 @@ Motore D per tipo di errore: vocali brevi/lunghe 24/24, H 15/18, /æ/ 10/12, TH 
 
 Il "cantato" simulato (rallentato a 0,55×) peggiora poco il motore D: 84% contro 84% del parlato a soglia 0.
 
+## Secondo giro: giudice a fonemi (16 novembre 2026)
+
+Modello `facebook/wav2vec2-lv-60-espeak-cv-ft` (1,2 GB, riconosce fonemi IPA, nessun modello linguistico). Per ogni parola si confronta la verosimiglianza CTC della sequenza di fonemi attesa con quella delle varianti: un fonema cambiato, tolto o aggiunto. Le varianti non devono essere parole vere, quindi copre anche "tink", la R vibrata, la G dopo /ŋ/ e la vocale aggiunta. Script: `gop_eval.py`.
+
+| Motore | Errori trovati | Tipo giusto | Falsi sulla parola | Falsi sulle altre |
+|---|---|---|---|---|
+| D. Whisper giudice corretto (λ=0,5, soglia 1) | 73% | 100% | 2% | 1% |
+| E. Fonemi, solo TH/H/vocali brevi-lunghe (soglia 2) | 50% | 96% | 2% | 0% |
+| **F. Combinato: fonemi > 2 oppure Whisper > 1** | **84%** | **100%** | **4%** | **1%** |
+
+Motore F per condizione: parlato 94%, cantato simulato 81%, con musica 78%.
+Motore F per voce: Samantha 92% trovati e 0% falsi; Daniel 77% e 8%.
+Motore F per tipo: vocali brevi/lunghe 24/24, TH 25/30, H 16/18, /æ/ 10/12, consonante finale 6/12.
+
+I due giudici sono complementari:
+- **Fonemi**: forte su TH (25/30 contro 15/30 di Whisper) e H (17/18), uguale sulle due voci. Non distingue /æ/ da /ɛ/ (0/12). L'ipotesi "consonante finale caduta" gli va tolta: da sola produce 61 falsi allarmi su 71.
+- **Whisper**: forte sulle vocali (24/24, 10/12), debole sul TH.
+
+Prova con accento vero (voce italiana Alice contro Samantha, 8 frasi, soglia 2): Samantha 1 parola segnalata su 45; Alice 27 su 45, cioè 13 TH (θ→t, ð→d), 10 R vibrate, 2 H mute, 2 /ŋ/→/ŋɡ/. Sono gli errori che un italiano fa davvero.
+
+Nota pratica: il modello è in formato pickle e si carica solo con PyTorch 2.6 o successivo (`~/ComfyUI/.venv`). Whisper gira nell'altro ambiente (`~/Documents/ComfyUI/.venv`). La cache di Hugging Face sta sul disco esterno Lexar.
+
 ## Limiti di questi numeri
 
 - Voci sintetiche, non una persona. Il "cantato" è un parlato rallentato: niente note tenute, vibrato o vocali modificate.
@@ -37,7 +59,9 @@ Tre livelli, dal più sicuro al più fine:
 
 1. **Analisi del testo** (fatta, v0.4): punti delicati dal dizionario, senza audio.
 2. **Giudice per ipotesi** (motore D): per ogni parola delicata, confronto tra la frase attesa e le varianti con l'errore. Decide "ha detto think o sink?". Il modello è già sul Mac; per portarlo nell'app serve whisper.cpp come libreria.
-3. **Giudizio a livello di fonema** (da provare): un modello acustico che riconosce fonemi, senza modello linguistico, con allineamento forzato. Serve per TH, consonanti finali, vocale aggiunta in fondo (durata della voce dopo l'ultima consonante) e per gli errori che non producono una parola vera. Richiede di scaricare un modello.
+3. **Giudice a fonemi** (provato, motore E): modello acustico che riconosce fonemi, senza modello linguistico. Decide TH, H, R vibrata, /ŋɡ/, vocale aggiunta e gli errori che non producono una parola vera. Le consonanti finali restano il punto aperto: serve l'allineamento nel tempo (durata del silenzio o della voce a fine parola).
+
+Regola di combinazione: una parola è segnalata se il giudice a fonemi supera la sua soglia su un tipo che gli compete, oppure se Whisper supera la sua.
 
 Più avanti (v0.5, con la separazione delle tracce): confronto con la voce originale del brano, vocale per vocale.
 
@@ -47,6 +71,7 @@ Più avanti (v0.5, con la separazione delle tracce): confronto con la voce origi
 PY=~/Documents/ComfyUI/.venv/bin/python
 $PY make_corpus.py /tmp/corpus
 $PY whisper_eval.py /tmp/corpus ../../Support/cmudict.dict
+~/ComfyUI/.venv/bin/python gop_eval.py /tmp/corpus ../../Support/cmudict.dict
 open -W --env VOXFORGE_PRONBENCH=/tmp/corpus ../../build/VoxForge.app
 open -W --env VOXFORGE_PRONBENCH=/tmp/corpus --env VOXFORGE_PRONBENCH_MANIFEST=manifest_whisper.json ../../build/VoxForge.app
 python3 report.py /tmp/corpus

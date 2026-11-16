@@ -70,3 +70,8 @@ if os.path.exists(p) and "cands" in json.load(open(p))[0]["words"][0]:
 if os.path.exists(p):
     for tau in (-1, 0, 1, 2):
         table(f"C. Whisper base come giudice (ipotesi), soglia {tau:+d}", hyp_rows(p, tau))
+
+p = os.path.join(corpus, "hyp_gop.json")
+if os.path.exists(p):
+    for tau in (0, 1, 2, 3):
+        table(f"E. Giudice a fonemi (wav2vec2 CTC), soglia {tau:+d}", hyp_rows(p, tau))
