@@ -543,9 +543,31 @@ public struct JudgeFinding: Hashable, Codable {
 extension PronunciationScorer {
     /// Aggiunge al resoconto gli errori trovati suono per suono. Un errore forte rende la parola rossa,
     /// uno debole (o un tipo tollerato nel canto) gialla; non migliora mai un giudizio già peggiore.
-    public static func merge(_ r: LineReport, findings: [JudgeFinding]) -> LineReport {
+    ///
+    /// `verify` (se il giudice Whisper è attivo): per le parole che il riconoscitore ha capito diverse o saltato,
+    /// quanto l'audio sostiene la sua versione rispetto a quella attesa. Sotto `confirm` la sua versione è un
+    /// abbaglio e la parola torna buona; sopra `strongConfirm` resta rossa; in mezzo diventa gialla.
+    /// Con la verifica attiva cadono anche i "capita con poca sicurezza", troppo rumorosi sulla voce cantata.
+    public static func merge(_ r: LineReport, findings: [JudgeFinding], verify: [Int: Double]? = nil,
+                             confirm: Double = 1.0, strongConfirm: Double = 3.0) -> LineReport {
         var words = r.words
         func rank(_ g: WordResult.Grade) -> Int { g == .good ? 0 : g == .unclear ? 1 : 2 }
+        if let verify {
+            for (i, w) in words.enumerated() where w.grade != .good && w.grade != .unknown {
+                let sameWord = w.heard == w.word.key
+                guard let v = verify[i] else {
+                    // nessuna sostituzione da verificare: era solo poca sicurezza del riconoscitore
+                    if w.grade == .unclear && sameWord { words[i] = WordResult(word: w.word, grade: .good, heard: w.heard, issues: []) }
+                    continue
+                }
+                if v < confirm {
+                    words[i] = WordResult(word: w.word, grade: .good, heard: w.word.key, issues: [])
+                } else if v < strongConfirm && w.grade != .missed {
+                    let txt = w.heard.map { "Forse è suonata come \"\($0)\": ripetila scandendo bene." } ?? "Poco chiara: ripetila scandendo bene."
+                    words[i] = WordResult(word: w.word, grade: .unclear, heard: w.heard, issues: [.init(kind: nil, text: txt)])
+                }
+            }
+        }
         for f in findings {
             guard words.indices.contains(f.index), let kind = Pitfall(rawValue: f.kind) else { continue }
             let w = words[f.index]

@@ -452,6 +452,16 @@ if let dictText = try? String(contentsOfFile: "Support/cmudict.dict", encoding: 
     check(mSung.words[2].grade == .unclear, "Vocale allungata nel canto: errore forte ma tollerato → gialla")
     let mKeep = PronunciationScorer.merge(th, findings: [JudgeFinding(index: 1, kind: "th", desc: "θ→s", score: 1.2, strong: false, source: "fonemi")])
     check(mKeep.words[1].grade == .wrong && mKeep.words[1].issues.filter { $0.kind == .th }.count == 1, "Un errore debole non migliora un giudizio già rosso, senza doppioni")
+    // verifica delle sostituzioni del riconoscitore (dati veri: "we meet" capito "with me")
+    let slip = run("hello my friend we meet again", "hello my friend with me again")
+    let vClear = PronunciationScorer.merge(slip, findings: [], verify: [3: -1.6, 4: -3.3])
+    check(slip.words[4].grade == .wrong && vClear.score == 100 && vClear.words[4].issues.isEmpty, "Abbaglio del riconoscitore (meet→me) smentito dalla verifica → riga al 100%")
+    let vKeep = PronunciationScorer.merge(slip, findings: [], verify: [3: 1.6, 4: 5.0])
+    check(vKeep.words[3].grade == .unclear && vKeep.words[4].grade == .wrong, "Sostituzione confermata: gialla se debole, rossa se forte")
+    let missV = PronunciationScorer.merge(miss, findings: [], verify: [2: -4.0])
+    let missK = PronunciationScorer.merge(miss, findings: [], verify: [2: 6.0])
+    check(missV.words[2].grade == .good && missK.words[2].grade == .missed, "Parola \"saltata\": torna buona se l'audio la contiene, resta saltata se manca davvero")
+    check(PronunciationScorer.merge(slip, findings: []).words[4].grade == .wrong, "Senza verifica (aiutante assente) resta il giudizio di base")
     check(Lyrics.lines("[Chorus]\nHello there\n\n  Goodbye  ") == ["Hello there", "Goodbye"] && Lyrics.normalize("“Dreamin’,") == "dreamin'"
           && lex.lookup("dreamin'").first?.phones.last?.symbol == "NG", "Testo: righe, punteggiatura e forme come dreamin'")
 } else {

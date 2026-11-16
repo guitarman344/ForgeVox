@@ -108,8 +108,8 @@ enum PronBench {
             }
             var r = PronunciationScorer.score(expected: Lyrics.words(it.expected), heard: heard, lexicon: lexicon, sung: false)
             if judge.isReady {
-                let found = await judge.judge(wav: base.appendingPathComponent(it.file), words: r.words.map(\.word.key))
-                r = PronunciationScorer.merge(r, findings: found)
+                let v = await judge.judge(wav: base.appendingPathComponent(it.file), report: r)
+                r = PronunciationScorer.merge(r, findings: v.findings, verify: v.verify)
             }
             outs.append(Out(id: it.id, heard: r.heardText, score: r.score,
                             words: r.words.map { WordOut(key: $0.word.key, grade: $0.grade.rawValue, heard: $0.heard, kinds: $0.issues.compactMap { $0.kind?.rawValue }) },

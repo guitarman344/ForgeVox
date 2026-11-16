@@ -238,12 +238,12 @@ extension PronDetail {
         switch pron.engine {
         case .ready(let phone, let whisper):
             Label(phone && whisper ? "Suono per suono" : "Suono per suono (parziale)", systemImage: "waveform.badge.magnifyingglass")
-                .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.good)
+                .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.good).lineLimit(1).fixedSize()
                 .help(phone && whisper ? "Attivi il giudice a fonemi (TH, H, R, vocali) e Whisper (parole scambiate)." : (phone ? "Attivo solo il giudice a fonemi." : "Attivo solo Whisper: manca il modello a fonemi (disco esterno scollegato?)."))
         case .loading:
             HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Carico i modelli…").font(.system(size: 11.5)).foregroundStyle(Theme.text3) }
         case .unavailable(let why):
-            Label("Motore base", systemImage: "exclamationmark.circle").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.warn).help(why)
+            Label("Motore base", systemImage: "exclamationmark.circle").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.warn).lineLimit(1).fixedSize().help(why)
         case .off:
             EmptyView()
         }

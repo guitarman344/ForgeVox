@@ -61,6 +61,26 @@ Motore nuovo per condizione: parlato 97%, cantato simulato 81%, con musica 84%.
 Per tipo: vocali brevi/lunghe 24/24, TH 25/30, H 17/18, /æ/ 10/12, consonante finale 8/12.
 I falsi allarmi sulle altre parole vengono quasi tutti dal riconoscitore di base nella condizione con musica, che nell'uso reale non c'è.
 
+## Prima prova sulla voce vera (0.4.2)
+
+30 registrazioni dell'utente (2 righe, parlate e cantate) hanno mostrato quello che il corpus sintetico non prevedeva: sulla voce cantata vera il riconoscitore di base sbaglia spesso parola ("we meet" → "with me", "where should" → "we're sure") e ogni volta in modo diverso. Le diagnosi costruite su quelle parole erano inventate.
+
+Correzioni:
+- **Verifica delle sostituzioni.** Ogni parola che il riconoscitore ha capito diversa o saltato viene sottoposta a Whisper: "l'audio sostiene la sua versione o quella attesa?". Sotto 1,0 è un abbaglio e la parola torna buona; tra 1,0 e 3,0 gialla; sopra resta rossa. Cadono anche i "capita con poca sicurezza".
+- **Via la H fantasma.** Il dizionario dà anche la pronuncia antica "hwere": ora le varianti partono solo dalla pronuncia principale e non possono essere omofone della parola.
+- **Via "vocale lunga uscita corta".** Non è un errore tipico italiano e dava falsi allarmi sulle parole deboli (we, me).
+
+| | Parole segnalate (su 206) | Punteggio medio |
+|---|---|---|
+| 0.4.1 | 106 | 57% |
+| 0.4.2 | 36 | 87% |
+
+Non c'è una risposta nota per queste registrazioni, quindi non si può dire quante delle 36 siano errori veri. Però le segnalazioni rimaste sono coerenti da una prova all'altra: "should" con la U lunga (10 volte), "where" senza R finale nel parlato (3 su 3), "hello" senza H (2 volte).
+
+Sul corpus sintetico la stessa versione: errori trovati 84% (era 88%), falsi allarmi sulle altre parole 1% (era 7%).
+
+Script: `real_eval.py` rigiudica le prove salvate.
+
 ## Limiti di questi numeri
 
 - Voci sintetiche, non una persona. Il "cantato" è un parlato rallentato: niente note tenute, vibrato o vocali modificate.

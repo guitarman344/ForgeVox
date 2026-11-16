@@ -96,8 +96,8 @@ final class PronunciationSession: ObservableObject {
                 if self.judge.isReady {
                     let wav = FileManager.default.temporaryDirectory.appendingPathComponent("voxforge-giudice-\(UUID().uuidString).wav")
                     if (try? SpeechEngine.writeWav(take.samples, sampleRate: take.sampleRate, to: wav)) != nil {
-                        let found = await self.judge.judge(wav: wav, words: r.words.map(\.word.key))
-                        r = PronunciationScorer.merge(r, findings: found)
+                        let v = await self.judge.judge(wav: wav, report: r)
+                        r = PronunciationScorer.merge(r, findings: v.findings, verify: v.verify)
                         try? FileManager.default.removeItem(at: wav)
                     }
                 }

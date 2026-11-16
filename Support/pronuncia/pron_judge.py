@@ -3,7 +3,9 @@
 - Whisper con correzione della preferenza linguistica: scambi che producono un'altra parola vera
   (vocali, /æ/, consonante finale).
 Protocollo: una riga JSON in ingresso {"id", "wav", "words": [...]}, una in uscita
-{"id", "findings": [{"index", "kind", "desc", "score", "strong", "source", "heardAs"}], "seconds"}.
+{"id", "findings": [{"index", "kind", "desc", "score", "strong", "source", "heardAs"}], "verify": [{"index", "score"}], "seconds"}.
+In ingresso è facoltativo "heard": {"indice": "parola capita dal riconoscitore" oppure null se saltata}: per quelle parole
+"verify" dice se l'audio sostiene davvero la versione del riconoscitore (> 0) o quella attesa (< 0).
 Avvio: python pron_judge.py <cmudict.dict>   (variabile VOXFORGE_HF_CACHES: cartelle "hub" separate da a capo)
 """
 import json, os, re, sys, time
@@ -68,9 +70,7 @@ def phone_variants(ph):
             for q in ("D", "Z"): yield sub(q, "th", f"ð→{IPA[q]}")
         if p == "HH": yield ("h", "h muta", ph[:i] + ph[i+1:])
         if p == "IH": yield sub("IY1", "shortLong", "ɪ→iː")
-        if p == "IY": yield sub("IH1", "shortLong", "iː→ɪ")
         if p == "UH": yield sub("UW1", "shortLong", "ʊ→uː")
-        if p == "UW": yield sub("UH1", "shortLong", "uː→ʊ")
         if p == "R":
             yield sub("RR", "r", "r vibrata"); yield sub("RF", "r", "r battuta")
         if p == "NG" and i == len(b) - 1: yield ("ng", "ŋ→ŋɡ", ph + ["G"])
@@ -88,9 +88,7 @@ def word_variants(ph):
             for q in ("D", "Z"): yield "th", sub(q)
         if p == "HH": yield "h", tuple(b[:i] + b[i+1:])
         if p == "IH": yield "shortLong", sub("IY")
-        if p == "IY": yield "shortLong", sub("IH")
         if p == "UH": yield "shortLong", sub("UW")
-        if p == "UW": yield "shortLong", sub("UH")
         if p == "AE": yield "ae", sub("EH")
         if p == "AH":
             for q in ("AA", "AO", "UW", "UH"): yield "strut", sub(q)
@@ -100,8 +98,10 @@ def word_variants(ph):
 
 def confusables(word, lex, rev, cap=6):
     out = {}
-    for ph in lex.get(word, []):
+    own = {tuple(re.sub(r"\d", "", p) for p in ph) for ph in lex.get(word, [])}
+    for ph in lex.get(word, [])[:1]:
         for kind, q in word_variants(ph):
+            if q in own: continue
             for w in rev.get(q, []):
                 if w != word and w.isalpha() and len(w) <= len(word) + 2 and w not in out: out[w] = kind
     return sorted(out.items(), key=lambda kv: (len(kv[0]), kv[0]))[:cap]
@@ -185,10 +185,19 @@ def prior(text):
     return _prior[text]
 
 @torch.no_grad()
-def judge_whisper(x, words):
+def judge_whisper(x, words, heard):
+    """Restituisce (errori per ipotesi, verifica delle parole che il riconoscitore ha capito diverse o saltato).
+    Verifica > 0: l'audio sostiene la versione del riconoscitore più di quella attesa."""
     enc = whisper.model.encoder(wproc(x, sampling_rate=16000, return_tensors="pt").input_features).last_hidden_state
     line = " ".join(words)
     base, pbase = wlogp(enc, line), prior(line)
+    verify = {}
+    for i, h in (heard or {}).items():
+        i = int(i)
+        if not (0 <= i < len(words)): continue
+        v = " ".join(words[:i] + ([h.lower()] if h else []) + words[i+1:])
+        if not v: continue
+        verify[i] = round((wlogp(enc, v) - base) - WHISPER_LAMBDA * (prior(v) - pbase), 2)
     best = {}
     for i, w in enumerate(words):
         for cand, kind in confusables(w, lex, rev):
@@ -196,7 +205,7 @@ def judge_whisper(x, words):
             s = (wlogp(enc, v) - base) - WHISPER_LAMBDA * (prior(v) - pbase)
             if s > WHISPER_TAU and (i not in best or s > best[i]["score"]):
                 best[i] = {"index": i, "kind": kind, "desc": cand, "score": round(s, 2), "strong": s > WHISPER_STRONG, "source": "whisper", "heardAs": cand}
-    return best
+    return best, verify
 
 for raw in sys.stdin:
     raw = raw.strip()
@@ -208,11 +217,15 @@ for raw in sys.stdin:
         words = [w.lower() for w in req["words"]]
         out = {}
         if phone is not None: out.update(judge_phones(x, words))
+        verify = None
         if whisper is not None:
-            for i, f in judge_whisper(x, words).items():
+            found, verify = judge_whisper(x, words, req.get("heard"))
+            for i, f in found.items():
                 # se i due giudici concordano sul tipo l'errore è forte; altrimenti vince il più sicuro nel suo campo
                 if i in out and out[i]["kind"] == f["kind"]: out[i]["strong"] = True; out[i]["heardAs"] = f["heardAs"]
                 elif i not in out: out[i] = f
-        emit({"id": req.get("id"), "findings": [out[i] for i in sorted(out)], "seconds": round(time.time() - t, 2)})
+        emit({"id": req.get("id"), "findings": [out[i] for i in sorted(out)],
+              "verify": None if verify is None else [{"index": i, "score": v} for i, v in sorted(verify.items())],
+              "seconds": round(time.time() - t, 2)})
     except Exception as e:
         emit({"id": (req.get("id") if isinstance(locals().get("req"), dict) else None), "error": str(e)[:300], "findings": []})

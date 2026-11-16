@@ -36,6 +36,8 @@ App nativa per macOS (SwiftUI) che ascolta la tua voce dal microfono, rileva la 
 
 Sul corpus di prova sintetico gli errori trovati passano dal 43% all'88%. I giudici girano in un aiutante Python locale (`Support/pronuncia/pron_judge.py`), con modelli già scaricati e senza rete. Se l'aiutante non parte, l'app resta sul motore base e lo indica accanto al selettore Parlato/Cantato. Dettagli e misure in [research/pronuncia/README.md](research/pronuncia/README.md).
 
+**0.4.2, dopo la prima prova sulla voce vera**: sulla voce cantata il riconoscitore di base sbagliava spesso parola, ogni volta in modo diverso. Ora ogni sua sostituzione viene verificata da Whisper e conta solo se confermata. Su 30 registrazioni vere le parole segnalate scendono da 106 a 36.
+
 L'audio di ogni prova resta sul Mac in `~/Library/Application Support/VoxForge/Pronuncia/registrazioni` (le ultime 300), per tarare il motore sulla voce vera.
 
 Limite onesto: le soglie sono tarate su voci sintetiche. Il giudizio è indicativo finché non è verificato sulla voce cantata reale.

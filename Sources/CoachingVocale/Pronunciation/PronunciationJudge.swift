@@ -25,7 +25,7 @@ final class PronunciationJudge {
     private var process: Process?
     private var input: FileHandle?
     private var buffer = Data()
-    private var pending: [String: CheckedContinuation<[JudgeFinding], Never>] = [:]
+    private var pending: [String: CheckedContinuation<Verdict, Never>] = [:]
 
     static let configURL = PronunciationStore.file.deletingLastPathComponent().appendingPathComponent("motore.json")
 
@@ -79,7 +79,7 @@ final class PronunciationJudge {
         process?.terminationHandler = nil
         process?.terminate()
         process = nil; input = nil
-        for (_, c) in pending { c.resume(returning: []) }
+        for (_, c) in pending { c.resume(returning: Verdict()) }
         pending.removeAll()
         status = .off
     }
@@ -87,7 +87,7 @@ final class PronunciationJudge {
     private func ended(_ p: Process) {
         guard p === process else { return }
         process = nil; input = nil
-        for (_, c) in pending { c.resume(returning: []) }
+        for (_, c) in pending { c.resume(returning: Verdict()) }
         pending.removeAll()
         if case .unavailable = status { return }
         status = .unavailable("L'aiutante si è chiuso (modelli non trovati? disco esterno scollegato?).")
@@ -96,7 +96,12 @@ final class PronunciationJudge {
     private struct Reply: Decodable {
         let ready: Bool?; let phone: Bool?; let whisper: Bool?; let error: String?
         let id: String?; let findings: [JudgeFinding]?
+        struct V: Decodable { let index: Int; let score: Double }
+        let verify: [V]?
     }
+
+    /// Risposta dei giudici: errori trovati e verifica delle parole capite diverse dal riconoscitore (nil = Whisper assente).
+    struct Verdict { var findings: [JudgeFinding] = []; var verify: [Int: Double]? }
 
     private func receive(_ d: Data) {
         buffer.append(d)
@@ -107,27 +112,33 @@ final class PronunciationJudge {
             if let ready = r.ready {
                 status = ready ? .ready(phone: r.phone ?? false, whisper: r.whisper ?? false) : .unavailable(r.error ?? "Aiutante non disponibile.")
             } else if let id = r.id, let c = pending.removeValue(forKey: id) {
-                c.resume(returning: r.findings ?? [])
+                c.resume(returning: Verdict(findings: r.findings ?? [], verify: r.verify.map { Dictionary($0.map { ($0.index, $0.score) }, uniquingKeysWith: { a, _ in a }) }))
             }
         }
     }
 
     /// Errori trovati suono per suono nella registrazione (lista vuota se l'aiutante non c'è o non risponde in 40 s).
-    func judge(wav: URL, words: [String]) async -> [JudgeFinding] {
-        guard isReady, let input else { return [] }
+    func judge(wav: URL, report: LineReport) async -> Verdict {
+        guard isReady, let input else { return Verdict() }
         let id = UUID().uuidString
-        struct Request: Encodable { let id: String; let wav: String; let words: [String] }
-        guard var data = try? JSONEncoder().encode(Request(id: id, wav: wav.path, words: words)) else { return [] }
+        struct Request: Encodable { let id: String; let wav: String; let words: [String]; let heard: [String: String?] }
+        // parole che il riconoscitore ha capito diverse (o saltato): da far verificare
+        var heard: [String: String?] = [:]
+        for (i, w) in report.words.enumerated() where w.grade != .good && w.grade != .unknown {
+            if w.grade == .missed { heard[String(i)] = .some(nil) }
+            else if let h = w.heard, h != w.word.key { heard[String(i)] = h }
+        }
+        guard var data = try? JSONEncoder().encode(Request(id: id, wav: wav.path, words: report.words.map(\.word.key), heard: heard)) else { return Verdict() }
         data.append(0x0A)
         return await withCheckedContinuation { c in
             pending[id] = c
             do { try input.write(contentsOf: data) } catch {
-                pending.removeValue(forKey: id)?.resume(returning: [])
+                pending.removeValue(forKey: id)?.resume(returning: Verdict())
                 return
             }
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 40_000_000_000)
-                self?.pending.removeValue(forKey: id)?.resume(returning: [])
+                self?.pending.removeValue(forKey: id)?.resume(returning: Verdict())
             }
         }
     }
