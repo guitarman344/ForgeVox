@@ -1,4 +1,4 @@
-Prototipo pronuncia VoxForge — 2026-11-15 19:18:35 +0000
+Prototipo pronuncia ForgeVox — 2026-11-15 19:18:35 +0000
 
 == Inglese (Samantha, en-US) ==
 100%  I think of you through the night

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Compila VoxForge e crea build/VoxForge.app (firmata ad-hoc, solo per uso locale).
+# Compila ForgeVox e crea build/ForgeVox.app (firmata ad-hoc, solo per uso locale).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release --product CoachingVocale
 BIN="$(swift build -c release --show-bin-path)/CoachingVocale"
-APP="build/VoxForge.app"
+APP="build/ForgeVox.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/CoachingVocale"

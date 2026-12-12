@@ -3,12 +3,12 @@ import Foundation
 import VoiceCore
 
 /// Modalità demo / istantanee per sviluppo, attivata da variabili d'ambiente:
-///   VOXFORGE_DEMO=live|welcome|phase|result|history   (voce sintetica, nessun microfono)
-///   VOXFORGE_SNAPSHOT=/percorso/file.png               (salva la finestra e chiude l'app)
+///   FORGEVOX_DEMO=live|welcome|phase|result|history   (voce sintetica, nessun microfono)
+///   FORGEVOX_SNAPSHOT=/percorso/file.png               (salva la finestra e chiude l'app)
 enum DemoMode {
     static let env = ProcessInfo.processInfo.environment
-    static var scenario: String? { env["VOXFORGE_DEMO"] }
-    static var snapshotPath: String? { env["VOXFORGE_SNAPSHOT"] }
+    static var scenario: String? { env["FORGEVOX_DEMO"] }
+    static var snapshotPath: String? { env["FORGEVOX_SNAPSHOT"] }
     static var isActive: Bool { scenario != nil }
 
     /// Risultato d'esempio (baritono) calcolato dall'analizzatore vero su dati sintetici.

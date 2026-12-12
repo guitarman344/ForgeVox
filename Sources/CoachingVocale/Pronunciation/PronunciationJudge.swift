@@ -12,7 +12,7 @@ final class PronunciationJudge {
         case unavailable(String)
     }
 
-    /// Configurazione facoltativa: ~/Library/Application Support/VoxForge/Pronuncia/motore.json
+    /// Configurazione facoltativa: ~/Library/Application Support/ForgeVox/Pronuncia/motore.json
     struct Config: Codable {
         var python: String?
         /// Cartelle "hub" di Hugging Face dove cercare i modelli (oltre a quella predefinita).
@@ -53,7 +53,7 @@ final class PronunciationJudge {
         p.executableURL = URL(fileURLWithPath: python)
         p.arguments = ["-u", script.path, dict.path]
         var env = ProcessInfo.processInfo.environment
-        env["VOXFORGE_HF_CACHES"] = (cfg.caches ?? []).joined(separator: "\n")
+        env["FORGEVOX_HF_CACHES"] = (cfg.caches ?? []).joined(separator: "\n")
         env["TOKENIZERS_PARALLELISM"] = "false"
         env["HF_HUB_OFFLINE"] = "1"                    // mai in rete: solo modelli già scaricati
         p.environment = env

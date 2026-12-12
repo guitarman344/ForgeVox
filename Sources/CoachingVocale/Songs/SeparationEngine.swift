@@ -46,7 +46,7 @@ enum AudioTranscoder {
 }
 
 /// Separazione di voce e base da un file dell'utente (Hybrid Demucs in un aiutante Python locale).
-/// Niente viene inviato in rete: l'app lavora solo sul file scelto, e le tracce restano nella cartella di VoxForge.
+/// Niente viene inviato in rete: l'app lavora solo sul file scelto, e le tracce restano nella cartella di ForgeVox.
 @MainActor
 final class SeparationEngine: ObservableObject {
     enum State: Equatable {
@@ -95,7 +95,7 @@ final class SeparationEngine: ObservableObject {
         guard !busy, !demo else { return }
         if let why = unavailable { state = .failed(why); return }
         guard let python, let script else { return }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("voxforge-separa-\(UUID().uuidString)", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("forgevox-separa-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         workDir = dir
         currentTitle = title

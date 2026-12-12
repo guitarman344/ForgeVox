@@ -97,7 +97,7 @@ struct SongsEmpty: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Come funziona").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
             step("1", "square.and.arrow.down", "Carica la tua base e la traccia guida",
-                 "La base è un file audio (MP3, WAV, M4A, AIFF). La guida è la melodia: un MIDI o un audio con la sola voce o lo strumento che la suona. Usa file tuoi o che hai il diritto di usare: VoxForge non contiene brani.")
+                 "La base è un file audio (MP3, WAV, M4A, AIFF). La guida è la melodia: un MIDI o un audio con la sola voce o lo strumento che la suona. Usa file tuoi o che hai il diritto di usare: ForgeVox non contiene brani.")
             step("2", "headphones", "Canta in cuffia",
                  "La base esce in cuffia, così il microfono sente solo te. L'app trova da sola i BPM e fa partire un conteggio a tempo.")
             step("3", "chart.bar.doc.horizontal", "Leggi il resoconto",
@@ -151,7 +151,7 @@ struct NewSongCard: View {
                     .disabled(draft.guide == nil)
                     .opacity(draft.guide == nil ? 0.5 : 1)
                 Text(draft.guide == nil ? "La guida serve per sapere quali note cantare. La base è facoltativa: senza, suona il pianoforte."
-                                        : "I file vengono copiati solo sul tuo Mac, nella cartella di VoxForge.")
+                                        : "I file vengono copiati solo sul tuo Mac, nella cartella di ForgeVox.")
                     .font(.system(size: 11.5)).foregroundStyle(Theme.text3)
             }
         }

@@ -7,8 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct VoxForgeApp: App {
+struct ForgeVoxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    init() { _ = AppPaths.root }   // sposta i dati della vecchia cartella VoxForge prima di aprire gli archivi
     @StateObject private var audio = LiveAudioModel()
     @StateObject private var session = VoiceTestSession()
     @StateObject private var store = ProfileStore()
@@ -22,7 +23,7 @@ struct VoxForgeApp: App {
     @StateObject private var sep = SeparationEngine()
 
     var body: some Scene {
-        WindowGroup("VoxForge") {
+        WindowGroup("ForgeVox") {
             ContentView()
                 .environmentObject(audio)
                 .environmentObject(session)

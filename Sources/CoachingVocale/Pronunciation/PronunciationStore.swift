@@ -18,7 +18,7 @@ struct LineAttempt: Codable, Hashable {
     var report: LineReport
 }
 
-/// Archivio dei testi: ~/Library/Application Support/VoxForge/Pronuncia/testi.json, più il dizionario di pronuncia.
+/// Archivio dei testi: ~/Library/Application Support/ForgeVox/Pronuncia/testi.json, più il dizionario di pronuncia.
 @MainActor
 final class PronunciationStore: ObservableObject {
     @Published private(set) var texts: [LyricText] = []
@@ -28,8 +28,7 @@ final class PronunciationStore: ObservableObject {
     private var demo = false
 
     nonisolated static let file: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("VoxForge/Pronuncia/testi.json")
+        AppPaths.root.appendingPathComponent("Pronuncia/testi.json")
     }()
 
     init() { load(); loadLexicon() }

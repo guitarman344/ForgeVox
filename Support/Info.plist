@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key><string>it</string>
 	<key>CFBundleExecutable</key><string>CoachingVocale</string>
 	<key>CFBundleIdentifier</key><string>it.progettiia.voxforge</string>
-	<key>CFBundleName</key><string>VoxForge</string>
-	<key>CFBundleDisplayName</key><string>VoxForge</string>
+	<key>CFBundleName</key><string>ForgeVox</string>
+	<key>CFBundleDisplayName</key><string>ForgeVox</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.5.0</string>
 	<key>CFBundleVersion</key><string>1</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.music</string>
 	<key>NSHighResolutionCapable</key><true/>
-	<key>NSSpeechRecognitionUsageDescription</key><string>VoxForge usa il riconoscimento vocale del Mac, senza inviare audio in rete, per capire come pronunci le parole inglesi e indicarti i suoni da correggere.</string>
-	<key>NSMicrophoneUsageDescription</key><string>VoxForge ascolta la tua voce dal microfono (o dalla scheda audio) per rilevare le note e misurare il tuo profilo vocale. L'audio resta sul tuo Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>ForgeVox usa il riconoscimento vocale del Mac, senza inviare audio in rete, per capire come pronunci le parole inglesi e indicarti i suoni da correggere.</string>
+	<key>NSMicrophoneUsageDescription</key><string>ForgeVox ascolta la tua voce dal microfono (o dalla scheda audio) per rilevare le note e misurare il tuo profilo vocale. L'audio resta sul tuo Mac.</string>
 </dict>
 </plist>

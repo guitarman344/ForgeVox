@@ -85,8 +85,8 @@ struct HealthNote: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "heart.text.square.fill").font(.system(size: 15)).foregroundStyle(Theme.cool)
             Text(compact
-                 ? "Canta senza forzare: se senti dolore o raucedine fermati. VoxForge non fa diagnosi e non sostituisce un insegnante o un foniatra."
-                 : "Canta senza forzare. Se senti dolore, bruciore o raucedine fermati e riposa la voce. VoxForge è uno strumento di allenamento: non fa diagnosi e non sostituisce un insegnante di canto, un foniatra o un logopedista.")
+                 ? "Canta senza forzare: se senti dolore o raucedine fermati. ForgeVox non fa diagnosi e non sostituisce un insegnante o un foniatra."
+                 : "Canta senza forzare. Se senti dolore, bruciore o raucedine fermati e riposa la voce. ForgeVox è uno strumento di allenamento: non fa diagnosi e non sostituisce un insegnante di canto, un foniatra o un logopedista.")
                 .font(.system(size: 11.5)).foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }

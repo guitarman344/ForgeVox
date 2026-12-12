@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 import VoiceCore
 
-/// Prototipo di misura (VOXFORGE_PRONTEST=/percorso/report.txt): la voce inglese di sistema e una voce italiana
+/// Prototipo di misura (FORGEVOX_PRONTEST=/percorso/report.txt): la voce inglese di sistema e una voce italiana
 /// leggono le stesse frasi inglesi; il riconoscitore le ascolta e si confrontano punteggi ed errori trovati.
 @MainActor
 enum PronTest {
@@ -44,7 +44,7 @@ enum PronTest {
     }
 
     static func run(to path: String, lexicon: Lexicon) async {
-        var report = "Prototipo pronuncia VoxForge — \(Date())\n"
+        var report = "Prototipo pronuncia ForgeVox — \(Date())\n"
         let voices: [(String, AVSpeechSynthesisVoice?)] = [
             ("Inglese (Samantha, en-US)", AVSpeechSynthesisVoice.speechVoices().first { $0.language == "en-US" && $0.name == "Samantha" } ?? AVSpeechSynthesisVoice(language: "en-US")),
             ("Italiana (Alice, it-IT) che legge inglese", AVSpeechSynthesisVoice.speechVoices().first { $0.language == "it-IT" && $0.name == "Alice" } ?? AVSpeechSynthesisVoice(language: "it-IT")),
@@ -76,7 +76,7 @@ enum PronTest {
     }
 }
 
-/// Banco di prova (VOXFORGE_PRONBENCH=/cartella): legge manifest.json [{id, file, expected, heard?}],
+/// Banco di prova (FORGEVOX_PRONBENCH=/cartella): legge manifest.json [{id, file, expected, heard?}],
 /// riconosce ogni file (o usa `heard` già trascritto da un altro motore), valuta e scrive results.json.
 @MainActor
 enum PronBench {
@@ -86,12 +86,12 @@ enum PronBench {
 
     static func run(dir: String, lexicon: Lexicon) async {
         let base = URL(fileURLWithPath: dir)
-        let name = ProcessInfo.processInfo.environment["VOXFORGE_PRONBENCH_MANIFEST"] ?? "manifest.json"
+        let name = ProcessInfo.processInfo.environment["FORGEVOX_PRONBENCH_MANIFEST"] ?? "manifest.json"
         guard let data = try? Data(contentsOf: base.appendingPathComponent(name)),
               let items = try? JSONDecoder().decode([Item].self, from: data) else { return }
         var outs: [Out] = []
         let judge = PronunciationJudge()
-        if ProcessInfo.processInfo.environment["VOXFORGE_PRONBENCH_JUDGE"] != nil {
+        if ProcessInfo.processInfo.environment["FORGEVOX_PRONBENCH_JUDGE"] != nil {
             judge.start()
             for _ in 0..<600 where judge.status == .loading { try? await Task.sleep(nanoseconds: 100_000_000) }
         }
@@ -122,7 +122,7 @@ enum PronBench {
     }
 }
 
-/// Prova del percorso karaoke (VOXFORGE_KARAOKETEST=file, VOXFORGE_KARAOKETEST_OUT=report.txt):
+/// Prova del percorso karaoke (FORGEVOX_KARAOKETEST=file, FORGEVOX_KARAOKETEST_OUT=report.txt):
 /// separa, crea il brano, controlla il cambio di tonalità a volume zero e cancella il brano di prova.
 @MainActor
 enum KaraokeTest {

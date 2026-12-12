@@ -82,7 +82,7 @@ struct SongAttempt: Codable, Identifiable, Hashable {
     }
 }
 
-/// Archivio dei brani: ~/Library/Application Support/VoxForge/Brani/<id>/brano.json (+ i file copiati).
+/// Archivio dei brani: ~/Library/Application Support/ForgeVox/Brani/<id>/brano.json (+ i file copiati).
 @MainActor
 final class SongLibrary: ObservableObject {
     @Published private(set) var songs: [Song] = []
@@ -93,8 +93,7 @@ final class SongLibrary: ObservableObject {
     private var demo = false
 
     static let root: URL = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("VoxForge/Brani", isDirectory: true)
+        AppPaths.root.appendingPathComponent("Brani", isDirectory: true)
     }()
 
     init() { load() }

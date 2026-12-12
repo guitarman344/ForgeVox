@@ -2,14 +2,14 @@ import Foundation
 import VoiceCore
 
 /// Archivio locale dei profili (per il test mensile e il grafico dei progressi).
-/// File: ~/Library/Application Support/VoxForge/profili.json
+/// File: ~/Library/Application Support/ForgeVox/profili.json
 @MainActor
 final class ProfileStore: ObservableObject {
     @Published private(set) var profiles: [VoiceProfileResult] = []
 
     let fileURL: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("VoxForge", isDirectory: true).appendingPathComponent("profili.json")
+        return AppPaths.root.appendingPathComponent("profili.json")
     }()
 
     init() { load() }
@@ -53,7 +53,7 @@ final class ProfileStore: ObservableObject {
             enc.outputFormatting = [.prettyPrinted, .sortedKeys]
             try enc.encode(profiles).write(to: fileURL, options: .atomic)
         } catch {
-            NSLog("VoxForge: salvataggio profili fallito: \(error)")
+            NSLog("ForgeVox: salvataggio profili fallito: \(error)")
         }
     }
 }

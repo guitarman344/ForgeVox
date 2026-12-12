@@ -1,4 +1,4 @@
-"""Aiutante di VoxForge per la pronuncia: due giudici che lavorano per ipotesi.
+"""Aiutante di ForgeVox per la pronuncia: due giudici che lavorano per ipotesi.
 - Fonemi (wav2vec2 CTC): TH, H, vocali brevi/lunghe, R vibrata, /ŋɡ/, vocale aggiunta.
 - Whisper con correzione della preferenza linguistica: scambi che producono un'altra parola vera
   (vocali, /æ/, consonante finale).
@@ -6,7 +6,7 @@ Protocollo: una riga JSON in ingresso {"id", "wav", "words": [...]}, una in usci
 {"id", "findings": [{"index", "kind", "desc", "score", "strong", "source", "heardAs"}], "verify": [{"index", "score"}], "seconds"}.
 In ingresso è facoltativo "heard": {"indice": "parola capita dal riconoscitore" oppure null se saltata}: per quelle parole
 "verify" dice se l'audio sostiene davvero la versione del riconoscitore (> 0) o quella attesa (< 0).
-Avvio: python pron_judge.py <cmudict.dict>   (variabile VOXFORGE_HF_CACHES: cartelle "hub" separate da a capo)
+Avvio: python pron_judge.py <cmudict.dict>   (variabile FORGEVOX_HF_CACHES: cartelle "hub" separate da a capo)
 """
 import json, os, re, sys, time
 
@@ -33,7 +33,7 @@ PHONE_STRONG = 4.0
 WHISPER_LAMBDA, WHISPER_TAU, WHISPER_STRONG = 0.5, 1.0, 3.0
 
 def find(name):
-    caches = [c for c in os.environ.get("VOXFORGE_HF_CACHES", "").split("\n") if c]
+    caches = [c for c in os.environ.get("FORGEVOX_HF_CACHES", "").split("\n") if c]
     if os.environ.get("HF_HOME"): caches.append(os.path.join(os.environ["HF_HOME"], "hub"))
     caches.append(os.path.expanduser("~/.cache/huggingface/hub"))
     for c in caches:

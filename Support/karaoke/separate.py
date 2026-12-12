@@ -1,4 +1,4 @@
-"""Aiutante di VoxForge: separa voce e base da un file audio con Hybrid Demucs (pesi di torchaudio).
+"""Aiutante di ForgeVox: separa voce e base da un file audio con Hybrid Demucs (pesi di torchaudio).
 Uso: python separate.py <pesi.pt> <ingresso.wav 44,1 kHz stereo 16 bit> <cartella_uscita>
 Scrive voce.wav e base.wav. Su stdout una riga JSON per aggiornamento: {"progress": 0..1} e alla fine {"done": true, ...}.
 Lavora solo in locale, sul file passato."""
@@ -28,7 +28,7 @@ try:
     model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
     model.eval()
     dev = "cpu"
-    if os.environ.get("VOXFORGE_SEP_DEVICE", "auto") != "cpu" and torch.backends.mps.is_available(): dev = "mps"
+    if os.environ.get("FORGEVOX_SEP_DEVICE", "auto") != "cpu" and torch.backends.mps.is_available(): dev = "mps"
 
     def run(device):
         m = model.to(device)

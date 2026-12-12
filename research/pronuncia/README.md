@@ -4,7 +4,7 @@ Obiettivo: capire dove un italiano sbaglia la pronuncia inglese mentre canta. Qu
 
 ## Cosa abbiamo imparato (16 novembre 2026)
 
-1. **Il microfono non sente la musica.** In VoxForge si canta in cuffia, quindi la registrazione contiene solo la voce. La condizione "con musica sotto" è il caso peggiore, non quello normale.
+1. **Il microfono non sente la musica.** In ForgeVox si canta in cuffia, quindi la registrazione contiene solo la voce. La condizione "con musica sotto" è il caso peggiore, non quello normale.
 2. **Un riconoscitore corregge gli errori da solo.** Sente "I sink of you" e scrive "I think of you", perché è la frase più probabile. Tutti gli approcci che passano dalla trascrizione si fermano intorno al 45% di errori trovati, anche nel parlato pulito.
 3. **Funziona chiedere, non trascrivere.** Per ogni parola delicata si generano le varianti "all'italiana" (think → sink, heart → art, ship → sheep) e si chiede al modello quale frase è più probabile dato l'audio. Dal punteggio si sottrae la preferenza linguistica del modello, misurata senza audio. Così resta il giudizio sul suono.
 
@@ -48,9 +48,9 @@ Nota pratica: il modello è in formato pickle e si carica solo con PyTorch 2.6 o
 
 ## Nell'app (0.4.1)
 
-L'aiutante `Support/pronuncia/pron_judge.py` contiene i due giudici con le soglie qui sopra. L'app lo avvia aprendo la sezione Pronuncia (`PronunciationJudge.swift`), gli passa l'audio e le parole attese e fonde i risultati con quelli del riconoscitore (`PronunciationScorer.merge`). Configurazione in `~/Library/Application Support/VoxForge/Pronuncia/motore.json` (percorso di Python e cartelle dei modelli).
+L'aiutante `Support/pronuncia/pron_judge.py` contiene i due giudici con le soglie qui sopra. L'app lo avvia aprendo la sezione Pronuncia (`PronunciationJudge.swift`), gli passa l'audio e le parole attese e fonde i risultati con quelli del riconoscitore (`PronunciationScorer.merge`). Configurazione in `~/Library/Application Support/ForgeVox/Pronuncia/motore.json` (percorso di Python e cartelle dei modelli).
 
-Misura del percorso completo attraverso l'app (`VOXFORGE_PRONBENCH_JUDGE=1`):
+Misura del percorso completo attraverso l'app (`FORGEVOX_PRONBENCH_JUDGE=1`):
 
 | | Errori trovati | Tipo giusto | Falsi sulla parola | Falsi sulle altre |
 |---|---|---|---|---|
@@ -107,9 +107,9 @@ PY=~/Documents/ComfyUI/.venv/bin/python
 $PY make_corpus.py /tmp/corpus
 $PY whisper_eval.py /tmp/corpus ../../Support/cmudict.dict
 ~/ComfyUI/.venv/bin/python gop_eval.py /tmp/corpus ../../Support/cmudict.dict
-open -W --env VOXFORGE_PRONBENCH=/tmp/corpus ../../build/VoxForge.app
-open -W --env VOXFORGE_PRONBENCH=/tmp/corpus --env VOXFORGE_PRONBENCH_MANIFEST=manifest_whisper.json ../../build/VoxForge.app
+open -W --env FORGEVOX_PRONBENCH=/tmp/corpus ../../build/ForgeVox.app
+open -W --env FORGEVOX_PRONBENCH=/tmp/corpus --env FORGEVOX_PRONBENCH_MANIFEST=manifest_whisper.json ../../build/ForgeVox.app
 python3 report.py /tmp/corpus
 ```
 
-Le prove fatte nell'app vengono salvate in `~/Library/Application Support/VoxForge/Pronuncia/registrazioni` (audio più testo atteso): sono il corpus vero su cui tarare.
+Le prove fatte nell'app vengono salvate in `~/Library/Application Support/ForgeVox/Pronuncia/registrazioni` (audio più testo atteso): sono il corpus vero su cui tarare.

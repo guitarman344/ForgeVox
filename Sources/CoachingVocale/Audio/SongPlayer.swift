@@ -55,7 +55,7 @@ final class SongPlayer {
     private var guide: AVAudioFile?
     private var clickFormat: AVAudioFormat
     private var clickBuffers: [MetronomeClick.Level: AVAudioPCMBuffer] = [:]
-    private let queue = DispatchQueue(label: "voxforge.songguide", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "forgevox.songguide", qos: .userInteractive)
     private var token = 0
     private var sounding: Set<UInt8> = []
     private static let bank = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls")

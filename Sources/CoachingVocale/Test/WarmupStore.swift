@@ -18,7 +18,7 @@ struct WarmupRecord: Codable, Identifiable, Hashable {
     }
 }
 
-/// Archivio del riscaldamento: ~/Library/Application Support/VoxForge/riscaldamento.json
+/// Archivio del riscaldamento: ~/Library/Application Support/ForgeVox/riscaldamento.json
 @MainActor
 final class WarmupStore: ObservableObject {
     @Published private(set) var records: [WarmupRecord] = []
@@ -26,7 +26,7 @@ final class WarmupStore: ObservableObject {
 
     let fileURL: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("VoxForge", isDirectory: true).appendingPathComponent("riscaldamento.json")
+        return AppPaths.root.appendingPathComponent("riscaldamento.json")
     }()
 
     init() {
@@ -46,7 +46,7 @@ final class WarmupStore: ObservableObject {
             enc.outputFormatting = [.prettyPrinted, .sortedKeys]
             try enc.encode(records).write(to: fileURL, options: .atomic)
         } catch {
-            NSLog("VoxForge: salvataggio riscaldamento fallito: \(error)")
+            NSLog("ForgeVox: salvataggio riscaldamento fallito: \(error)")
         }
     }
 

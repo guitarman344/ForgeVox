@@ -7,7 +7,7 @@ final class GuidePlayer {
     private let engine = AVAudioEngine()
     private let piano = AVAudioUnitSampler()
     private let perc = AVAudioUnitSampler()
-    private let queue = DispatchQueue(label: "voxforge.guide", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "forgevox.guide", qos: .userInteractive)
     private var token = 0
     private var sounding: Set<UInt8> = []
     private static let bank = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls")

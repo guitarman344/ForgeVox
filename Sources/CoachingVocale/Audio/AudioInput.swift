@@ -18,7 +18,7 @@ enum AudioInputError: LocalizedError {
 /// Il segnale è grezzo: nessuna elaborazione vocale di sistema (eco/rumore/AGC).
 final class AudioInput {
     private var engine: AVAudioEngine?
-    private let queue = DispatchQueue(label: "voxforge.pitch", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "forgevox.pitch", qos: .userInteractive)
     private var tracker: PitchTracker?
     /// Campioni passati al rilevatore attuale (stessa numerazione dei PitchFrame).
     private var fed = 0

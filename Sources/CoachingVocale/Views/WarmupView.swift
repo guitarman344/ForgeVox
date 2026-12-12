@@ -272,7 +272,7 @@ struct MiniPattern: View {
 
 struct HealthLine: View {
     var body: some View {
-        Label("Scalda la voce a volume medio-basso. Se senti fastidio, raucedine o dolore fermati e bevi un po' d'acqua: VoxForge non sostituisce un insegnante.", systemImage: "heart.text.square")
+        Label("Scalda la voce a volume medio-basso. Se senti fastidio, raucedine o dolore fermati e bevi un po' d'acqua: ForgeVox non sostituisce un insegnante.", systemImage: "heart.text.square")
             .font(.system(size: 11.5)).foregroundStyle(Theme.text3)
     }
 }

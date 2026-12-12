@@ -1,8 +1,8 @@
-# VoxForge — coaching vocale con IA
+# ForgeVox — coaching vocale con IA
 
 App nativa per macOS (SwiftUI) che ascolta la tua voce dal microfono, rileva la nota in tempo reale e misura il tuo **profilo vocale**. È il primo mattone di un coach vocale completo: riscaldamento, analisi dei brani con la pronuncia inglese per gli italiani, cover e karaoke.
 
-> Nome provvisorio, scelto per fare coppia con ToneForge. Le alternative sono in [docs/ROADMAP.md](docs/ROADMAP.md#nome).
+> Fino a dicembre 2026 si chiamava VoxForge. Al primo avvio dopo il cambio di nome l'app sposta da sola i dati dalla vecchia cartella `VoxForge` alla nuova `ForgeVox`.
 
 ![Profilo vocale](docs/screens/welcome.png)
 
@@ -49,7 +49,7 @@ Sul corpus di prova sintetico gli errori trovati passano dal 43% all'88%. I giud
 
 **0.4.2, dopo la prima prova sulla voce vera**: sulla voce cantata il riconoscitore di base sbagliava spesso parola, ogni volta in modo diverso. Ora ogni sua sostituzione viene verificata da Whisper e conta solo se confermata. Su 30 registrazioni vere le parole segnalate scendono da 106 a 36.
 
-L'audio di ogni prova resta sul Mac in `~/Library/Application Support/VoxForge/Pronuncia/registrazioni` (le ultime 300), per tarare il motore sulla voce vera.
+L'audio di ogni prova resta sul Mac in `~/Library/Application Support/ForgeVox/Pronuncia/registrazioni` (le ultime 300), per tarare il motore sulla voce vera.
 
 Limite onesto: le soglie sono tarate su voci sintetiche. Il giudizio è indicativo finché non è verificato sulla voce cantata reale.
 
@@ -61,7 +61,7 @@ Limite onesto: le soglie sono tarate su voci sintetiche. Il giudizio è indicati
 
 ![Resoconto di un brano](docs/screens/songreport.png)
 
-- **I tuoi brani**: carichi la **tua** base (MP3, WAV, M4A, AIFF) e la traccia guida con la melodia, cioè un MIDI oppure un audio con la sola voce o lo strumento solista. I file vengono copiati solo nella cartella locale di VoxForge: l'app non contiene né scarica brani.
+- **I tuoi brani**: carichi la **tua** base (MP3, WAV, M4A, AIFF) e la traccia guida con la melodia, cioè un MIDI oppure un audio con la sola voce o lo strumento solista. I file vengono copiati solo nella cartella locale di ForgeVox: l'app non contiene né scarica brani.
 - **Analisi automatica**: BPM e primo movimento ricavati dalla base, melodia letta dal MIDI (la traccia giusta viene proposta da sola, ma la puoi cambiare) o ricavata dall'audio della guida, tonalità probabile, durata e frasi.
 - **Il brano e la tua voce**: l'estensione della melodia viene confrontata con la tua estensione sicura e, se serve, ti consiglia un trasporto (per esempio "un'ottava sotto e 2 semitoni più giù").
 - **Canto in cuffia** sopra la base, con conteggio a tempo sui movimenti veri del brano. La guida è il tuo audio oppure il pianoforte che suona la melodia MIDI, con volumi separati per guida e base. Puoi cantare il brano intero o **una frase alla volta**.
@@ -104,17 +104,17 @@ Limite onesto: le soglie sono tarate su voci sintetiche. Il giudizio è indicati
 Requisiti: macOS 14 o successivo e i Command Line Tools di Xcode (già installati su questo Mac).
 
 ```bash
-cd ~/Documents/"Progetti IA"/coaching-vocale
+cd ~/Documents/"Progetti IA"/ForgeVox
 ```
 
 ```bash
-./scripts/build-app.sh && open build/VoxForge.app
+./scripts/build-app.sh && open build/ForgeVox.app
 ```
 
 Al primo avvio macOS chiede il permesso per il microfono: rispondi **Consenti**. L'app è firmata solo localmente (ad-hoc), quindi dopo una ricompilazione macOS potrebbe chiedere di nuovo il permesso. Se invece la barra del livello resta ferma, azzera il permesso e riapri l'app:
 
 ```bash
-tccutil reset Microphone it.progettiia.voxforge
+tccutil reset Microphone it.progettiia.forgevox
 ```
 
 ### Con l'Aston Origin e la Scarlett 2i2
@@ -146,7 +146,7 @@ Sources/
     Debug/DemoMode.swift  modalità demo e istantanee senza microfono
   VoiceCoreSelfTest/    test con voci sintetiche
 scripts/
-  build-app.sh          compila e crea build/VoxForge.app
+  build-app.sh          compila e crea build/ForgeVox.app
   snapshots.sh          screenshot di tutte le schermate in modalità demo (docs/screens)
   make-icon.swift       genera l'icona
 ```
@@ -162,7 +162,7 @@ swift run -c release VoiceCoreSelfTest
 Interfaccia in modalità demo con voce sintetica, senza microfono (scenari: `welcome`, `comfortable`, `phase`, `result`, `history`, `karaoke`, `karaokerun`, `warmup`, `warmuprun`, `warmupdone`, `songsempty`, `songs`, `songrun`, `songreport`, `latency`, `metronome`, `pronunciaempty`, `pronuncia`, `pronunciarec`):
 
 ```bash
-VOXFORGE_DEMO=result build/VoxForge.app/Contents/MacOS/CoachingVocale
+FORGEVOX_DEMO=result build/ForgeVox.app/Contents/MacOS/CoachingVocale
 ```
 
 Analizza una registrazione vera, per esempio un memo vocale o un bounce da Logic (note tenute, estensione, cent, BPM, tonalità):
@@ -177,7 +177,7 @@ Rigenera gli screenshot in `docs/screens`:
 ./scripts/snapshots.sh
 ```
 
-I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.json`, gli esercizi di riscaldamento in `riscaldamento.json` nella stessa cartella e i brani in `Brani/` (una cartella per brano con le copie dei file e i tentativi).
+I profili salvati si trovano in `~/Library/Application Support/ForgeVox/profili.json`, gli esercizi di riscaldamento in `riscaldamento.json` nella stessa cartella e i brani in `Brani/` (una cartella per brano con le copie dei file e i tentativi).
 
 ## Note tecniche
 
@@ -199,11 +199,11 @@ I profili salvati si trovano in `~/Library/Application Support/VoxForge/profili.
 - **Taratura**: 12 clic a 100 BPM. Gli attacchi si cercano nell'energia del segnale a blocchi da 1 ms (salita di almeno 8 dB rispetto ai 25 ms precedenti); per ogni clic si prende l'attacco più vicino alla mediana, e il ritardo è la mediana degli scarti. La misura è affidabile con almeno metà dei clic sentiti e una dispersione entro ±25 ms. I campioni grezzi usano la stessa scala di tempo dei fotogrammi di nota, quindi il valore corregge esattamente lo sfasamento della valutazione.
 
 - **Pronuncia**: il dizionario è CMUdict (Carnegie Mellon University, licenza BSD, `Support/CMUDICT-LICENSE`), circa 126.000 parole con la pronuncia in ARPAbet, convertita in IPA. Il riconoscimento usa `SFSpeechRecognizer` in inglese (Stati Uniti) con `requiresOnDeviceRecognition`, quindi l'audio non lascia il Mac. Il testo atteso e quello riconosciuto si allineano parola per parola con la programmazione dinamica, usando come costo la distanza fonetica. Per ogni parola sbagliata si allineano i fonemi, e le differenze vengono tradotte negli errori tipici: TH → T/D/S/F, H caduta, IY ↔ IH, AE → EH, vocale aggiunta e così via. Se la parola capita è troppo diversa, l'app non inventa una diagnosi.
-- **Prototipo di misura** (`VOXFORGE_PRONTEST=report.txt`, vedi [docs/prototipo-pronuncia.txt](docs/prototipo-pronuncia.txt)): le stesse 10 frasi lette dalla voce inglese Samantha ottengono una media del 94%; lette dalla voce italiana Alice ottengono il 58%. Il riconoscitore ha colto per esempio "three" → "to" (TH) e "love" → "flow" (/ʌ/). Sono voci sintetiche: la taratura vera va fatta sulla voce cantata reale.
+- **Prototipo di misura** (`FORGEVOX_PRONTEST=report.txt`, vedi [docs/prototipo-pronuncia.txt](docs/prototipo-pronuncia.txt)): le stesse 10 frasi lette dalla voce inglese Samantha ottengono una media del 94%; lette dalla voce italiana Alice ottengono il 58%. Il riconoscitore ha colto per esempio "three" → "to" (TH) e "love" → "flow" (/ʌ/). Sono voci sintetiche: la taratura vera va fatta sulla voce cantata reale.
 
-- **Separazione**: `Support/karaoke/separate.py` usa l'architettura Hybrid Demucs inclusa in torchaudio con i pesi `hdemucs_high_trained.pt` (319 MB, in `~/Library/Application Support/VoxForge/modelli`). Lavora a blocchi di 10 s con 1 s di sovrapposizione, sulla GPU del Mac quando disponibile. L'app converte il file in WAV, lancia lo script, poi salva le due tracce in AAC e crea il brano.
+- **Separazione**: `Support/karaoke/separate.py` usa l'architettura Hybrid Demucs inclusa in torchaudio con i pesi `hdemucs_high_trained.pt` (319 MB, in `~/Library/Application Support/ForgeVox/modelli`). Lavora a blocchi di 10 s con 1 s di sovrapposizione, sulla GPU del Mac quando disponibile. L'app converte il file in WAV, lancia lo script, poi salva le due tracce in AAC e crea il brano.
 - **Cambio di tonalità**: `AVAudioUnitTimePitch` su base e guida. L'unità introduce un ritardo (circa 93 ms): clic, pianoforte e voce registrata vengono spostati di altrettanto.
 
 ## Avvertenze
 
-VoxForge è uno strumento di allenamento: non fa diagnosi e non sostituisce un insegnante di canto, un foniatra o un logopedista. L'app non distribuisce basi né testi protetti: lavora solo sui file caricati dall'utente, copiati in locale.
+ForgeVox è uno strumento di allenamento: non fa diagnosi e non sostituisce un insegnante di canto, un foniatra o un logopedista. L'app non distribuisce basi né testi protetti: lavora solo sui file caricati dall'utente, copiati in locale.

@@ -110,18 +110,18 @@ struct ContentView: View {
             warmup?.audioRestarted()
             singer?.audioRestarted()
         }
-        if let dir = ProcessInfo.processInfo.environment["VOXFORGE_PRONBENCH"] {
+        if let dir = ProcessInfo.processInfo.environment["FORGEVOX_PRONBENCH"] {
             pstore.loadLexiconNow()
             if let lex = pstore.lexicon { await PronBench.run(dir: dir, lexicon: lex) }
             NSApp.terminate(nil)
             return
         }
-        if let file = ProcessInfo.processInfo.environment["VOXFORGE_KARAOKETEST"], let out = ProcessInfo.processInfo.environment["VOXFORGE_KARAOKETEST_OUT"] {
+        if let file = ProcessInfo.processInfo.environment["FORGEVOX_KARAOKETEST"], let out = ProcessInfo.processInfo.environment["FORGEVOX_KARAOKETEST_OUT"] {
             await KaraokeTest.run(file: file, out: out, sep: sep, lib: songs)
             NSApp.terminate(nil)
             return
         }
-        if let path = ProcessInfo.processInfo.environment["VOXFORGE_PRONTEST"] {
+        if let path = ProcessInfo.processInfo.environment["FORGEVOX_PRONTEST"] {
             pstore.loadLexiconNow()
             if let lex = pstore.lexicon { await PronTest.run(to: path, lexicon: lex) }
             NSApp.terminate(nil)
@@ -271,7 +271,7 @@ struct Logo: View {
                 Image(systemName: "waveform").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text("VoxForge").font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text("ForgeVox").font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(.white)
                 Text("vocal coach").font(.system(size: 10.5, weight: .medium)).tracking(1.5).foregroundStyle(Theme.text3)
             }
         }
@@ -380,7 +380,7 @@ struct PermissionView: View {
         VStack(spacing: 14) {
             Image(systemName: "mic.slash.circle.fill").font(.system(size: 56)).foregroundStyle(Theme.bad)
             Text("Accesso al microfono negato").font(.title2.bold()).foregroundStyle(.white)
-            Text("Apri Impostazioni di Sistema → Privacy e sicurezza → Microfono, attiva VoxForge e riapri l'app.")
+            Text("Apri Impostazioni di Sistema → Privacy e sicurezza → Microfono, attiva ForgeVox e riapri l'app.")
                 .multilineTextAlignment(.center).foregroundStyle(Theme.text2).frame(maxWidth: 420)
             Button("Apri le impostazioni del microfono") {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {

@@ -1,4 +1,4 @@
-# Roadmap VoxForge
+# Roadmap ForgeVox
 
 Ogni tappa produce qualcosa che si prova subito con il proprio microfono. L'ordine segue due criteri: prima ciò che riusa il motore già pronto (rilevamento della nota e profilo), poi le funzioni che richiedono modelli più pesanti (separazione delle tracce, riconoscimento del parlato).
 
@@ -115,17 +115,10 @@ Progetto iniziale:
 | Yousician / Simply Sing | parziale | parziale | ✅ (catalogo loro) | — | — |
 | Smule | — | — | punteggio | — | — |
 | Moises | — | — | — | — | ✅ |
-| **VoxForge** | ✅ | ✅ (v0.2) | ✅ sui tuoi file (v0.3) | ✅ (v0.4) | ✅ (v0.5) |
+| **ForgeVox** | ✅ | ✅ (v0.2) | ✅ sui tuoi file (v0.3) | ✅ (v0.4) | ✅ (v0.5) |
 
 ## Nome
 
-Provvisorio: **VoxForge**, gemello di ToneForge (stessa "forgia", stesso arancio). Alternative:
+**ForgeVox** (fino a dicembre 2026 si chiamava VoxForge). Segue lo schema della serie di app: "Forge" più il nome, come ForgeTrading.
 
-- **VocalForge**: più esplicito, meno elegante.
-- **SingForge**: chiaro anche per chi non sa il latino.
-- **Voxa**: corto, da app mobile.
-- **Tessitura**: termine tecnico italiano, molto "da intenditori".
-- **Passaggio**: idem, ed evoca la crescita.
-- **Cantoria**: italiano, caldo, meno internazionale.
-
-Prima di sceglierlo serve una verifica di marchi e domini.
+Prima di distribuirla serve una verifica di marchi e domini.

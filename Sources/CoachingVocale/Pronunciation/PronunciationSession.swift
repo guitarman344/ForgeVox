@@ -94,7 +94,7 @@ final class PronunciationSession: ObservableObject {
                 let heard = try await SpeechEngine.recognize(take.samples, sampleRate: take.sampleRate)
                 var r = await Task.detached { PronunciationScorer.score(expected: Lyrics.words(line), heard: heard, lexicon: lex, sung: sung) }.value
                 if self.judge.isReady {
-                    let wav = FileManager.default.temporaryDirectory.appendingPathComponent("voxforge-giudice-\(UUID().uuidString).wav")
+                    let wav = FileManager.default.temporaryDirectory.appendingPathComponent("forgevox-giudice-\(UUID().uuidString).wav")
                     if (try? SpeechEngine.writeWav(take.samples, sampleRate: take.sampleRate, to: wav)) != nil {
                         let v = await self.judge.judge(wav: wav, report: r)
                         r = PronunciationScorer.merge(r, findings: v.findings, verify: v.verify)
@@ -155,7 +155,7 @@ final class PronunciationSession: ObservableObject {
 }
 
 /// Archivio locale delle prove di pronuncia (audio + cosa era atteso e cosa è stato capito):
-/// ~/Library/Application Support/VoxForge/Pronuncia/registrazioni. Serve a tarare il motore sulla voce vera.
+/// ~/Library/Application Support/ForgeVox/Pronuncia/registrazioni. Serve a tarare il motore sulla voce vera.
 /// Resta sul Mac; si tengono le ultime 300 prove.
 enum PronunciationArchive {
     static let dir: URL = PronunciationStore.file.deletingLastPathComponent().appendingPathComponent("registrazioni", isDirectory: true)

@@ -1,7 +1,7 @@
 """Rigiudica le prove vere salvate dall'app (Pronuncia/registrazioni) con l'aiutante, per tarare la fusione.
 Uso: python real_eval.py <pron_judge.py> <cmudict.dict> > uscita.jsonl"""
 import glob, json, os, re, subprocess, sys
-d = os.path.expanduser("~/Library/Application Support/VoxForge/Pronuncia/registrazioni")
+d = os.path.expanduser("~/Library/Application Support/ForgeVox/Pronuncia/registrazioni")
 reqs = []
 for j in sorted(glob.glob(os.path.join(d, "*.json"))):
     e = json.load(open(j))

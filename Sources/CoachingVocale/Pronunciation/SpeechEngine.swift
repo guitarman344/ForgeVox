@@ -33,7 +33,7 @@ enum SpeechEngine {
         guard let rec = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) else { throw Problem.unavailable }
         guard rec.supportsOnDeviceRecognition else { throw Problem.noOnDevice }
         guard rec.isAvailable else { throw Problem.unavailable }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("voxforge-pronuncia-\(UUID().uuidString).wav")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("forgevox-pronuncia-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: url) }
         try writeWav(samples, sampleRate: sampleRate, to: url)
         let req = SFSpeechURLRecognitionRequest(url: url)
