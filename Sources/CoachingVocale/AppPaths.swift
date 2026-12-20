@@ -13,4 +13,20 @@ enum AppPaths {
         }
         return new
     }()
+
+    /// Cartella del progetto, ricavata da dove è stato compilato questo file (solo sul Mac di sviluppo).
+    nonisolated static let projectRoot: URL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    /// File di supporto: prima dentro l'app (build/ForgeVox.app), poi nella cartella del progetto
+    /// (lanciata da Xcode o con `swift run`), infine nella cartella corrente.
+    nonisolated static func resource(_ name: String, _ ext: String, dev: String) -> URL? {
+        if let u = Bundle.main.url(forResource: name, withExtension: ext) { return u }
+        let fm = FileManager.default
+        for base in [projectRoot, URL(fileURLWithPath: fm.currentDirectoryPath)] {
+            let d = base.appendingPathComponent(dev)
+            if fm.fileExists(atPath: d.path) { return d }
+        }
+        return nil
+    }
 }

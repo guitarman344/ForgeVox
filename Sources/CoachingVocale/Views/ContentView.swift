@@ -66,7 +66,6 @@ struct ContentView: View {
                     case .metronome: MetronomeScreen()
                     case .pronunciation: PronunciationScreen()
                     case .karaoke: KaraokeScreen()
-                    default: ComingSoonScreen(section: ui.section)
                     }
                 }
             }

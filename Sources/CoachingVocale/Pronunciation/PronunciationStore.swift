@@ -35,11 +35,7 @@ final class PronunciationStore: ObservableObject {
 
     var selected: LyricText? { texts.first { $0.id == selectedID } ?? texts.first }
 
-    static var dictionaryURL: URL? {
-        if let u = Bundle.main.url(forResource: "cmudict", withExtension: "dict") { return u }
-        let dev = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Support/cmudict.dict")
-        return FileManager.default.fileExists(atPath: dev.path) ? dev : nil
-    }
+    static var dictionaryURL: URL? { AppPaths.resource("cmudict", "dict", dev: "Support/cmudict.dict") }
 
     private func loadLexicon() {
         guard let url = Self.dictionaryURL else { lexiconError = "Dizionario di pronuncia mancante (cmudict.dict)."; return }

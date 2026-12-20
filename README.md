@@ -151,6 +151,10 @@ scripts/
   make-icon.swift       genera l'icona
 ```
 
+## Aprire il progetto in Xcode
+
+Si apre la cartella (o `Package.swift`) e si sceglie lo schema **CoachingVocale**, destinazione "My Mac". Lanciata da Xcode, l'app è il programma nudo, senza il pacchetto `.app`: per questo l'Info.plist è incorporato nell'eseguibile (permessi di microfono e riconoscimento vocale), e dizionario e script Python vengono cercati anche nella cartella del progetto. Per l'uso di tutti i giorni resta consigliato `scripts/build-app.sh`, che crea `build/ForgeVox.app`.
+
 ## Comandi utili
 
 Test del motore con voci sintetiche (note da E2 a C6, profili di baritono e soprano):

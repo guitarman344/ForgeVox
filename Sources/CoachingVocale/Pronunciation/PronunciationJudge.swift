@@ -31,11 +31,7 @@ final class PronunciationJudge {
 
     var isReady: Bool { if case .ready = status { return true }; return false }
 
-    private static func resource(_ name: String, _ ext: String, dev: String) -> URL? {
-        if let u = Bundle.main.url(forResource: name, withExtension: ext) { return u }
-        let d = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(dev)
-        return FileManager.default.fileExists(atPath: d.path) ? d : nil
-    }
+    private static func resource(_ name: String, _ ext: String, dev: String) -> URL? { AppPaths.resource(name, ext, dev: dev) }
 
     func start() {
         guard status == .off || { if case .unavailable = status { return true }; return false }() else { return }

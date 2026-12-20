@@ -84,11 +84,7 @@ final class SeparationEngine: ObservableObject {
         return [cfg?.python, "\(home)/ComfyUI/.venv/bin/python"].compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    private var script: URL? {
-        if let u = Bundle.main.url(forResource: "separate", withExtension: "py") { return u }
-        let d = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Support/karaoke/separate.py")
-        return FileManager.default.fileExists(atPath: d.path) ? d : nil
-    }
+    private var script: URL? { AppPaths.resource("separate", "py", dev: "Support/karaoke/separate.py") }
 
     /// Separa `file` e, alla fine, consegna le due tracce (base e voce, in AAC) a `done`.
     func start(file: URL, title: String, done: @escaping (_ base: URL, _ voce: URL, _ title: String) -> Void) {
