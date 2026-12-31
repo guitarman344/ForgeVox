@@ -9,6 +9,10 @@ struct LyricText: Codable, Identifiable, Hashable {
     var created = Date()
     /// Ultimo tentativo per ogni riga (chiave: il testo della riga).
     var results: [String: LineAttempt] = [:]
+    /// Brano (con la traccia voce) da cui ascoltare le parole.
+    var songID: UUID?
+    /// L'utente ha scelto "nessun brano": non riproporlo da solo.
+    var songOff: Bool?
 
     var lines: [String] { Lyrics.lines(text) }
 }
@@ -98,5 +102,15 @@ final class PronunciationStore: ObservableObject {
         spotCache[key] = s
         return s
     }
+    /// "Come si legge" di una riga (cache).
+    private var readCache: [String: String] = [:]
+    func readable(_ line: String) -> String? {
+        guard let lex = lexicon else { return nil }
+        if let s = readCache[line] { return s }
+        let s = ReadableSpelling.line(line, lexicon: lex)
+        readCache[line] = s
+        return s
+    }
+    func readableWord(_ key: String) -> String? { lexicon.flatMap { ReadableSpelling.word(key, lexicon: $0) } }
     func ipa(_ key: String) -> String? { lexicon?.lookup(key).first?.ipa }
 }

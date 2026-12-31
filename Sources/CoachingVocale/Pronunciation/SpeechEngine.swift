@@ -78,10 +78,45 @@ enum SpeechEngine {
     }
 }
 
+/// Raccoglie l'audio sintetizzato (i pezzi arrivano da un altro thread).
+final class SpeechTake: @unchecked Sendable {
+    private let lock = NSLock()
+    private var samples: [Float] = []
+    private var sampleRate = 22050.0
+
+    func append(_ p: AVAudioPCMBuffer) {
+        let n = Int(p.frameLength)
+        lock.lock(); defer { lock.unlock() }
+        sampleRate = p.format.sampleRate
+        if let f = p.floatChannelData { samples.append(contentsOf: UnsafeBufferPointer(start: f[0], count: n)) }
+        else if let i = p.int16ChannelData { samples.append(contentsOf: UnsafeBufferPointer(start: i[0], count: n).map { Float($0) / 32768 }) }
+    }
+
+    func buffer() -> AVAudioPCMBuffer? {
+        lock.lock(); defer { lock.unlock() }
+        guard !samples.isEmpty, let fmt = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+              let b = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: AVAudioFrameCount(samples.count)) else { return nil }
+        b.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { b.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
+        return b
+    }
+}
+
 /// Esempi audio: voce inglese di sistema (offline).
 @MainActor
-final class SpeechExamples {
-    private let synth = AVSpeechSynthesizer()
+final class SpeechExamples: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+    /// Cosa sta leggendo la voce (nil = silenzio).
+    struct Playing: Equatable { let text: String; let slow: Bool }
+    @Published private(set) var playing: Playing?
+    private var current: AVSpeechUtterance?
+    private let player = ClipPlayer()
+    /// Avvisa quando parte una lettura (per fermare la voce del brano).
+    var onPlay: (() -> Void)?
+    private lazy var synth: AVSpeechSynthesizer = {
+        let s = AVSpeechSynthesizer()
+        s.delegate = self
+        return s
+    }()
     private lazy var voice: AVSpeechSynthesisVoice? = {
         let en = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-US" }
         // la migliore qualità installata; a parità, Samantha
@@ -90,10 +125,51 @@ final class SpeechExamples {
     }()
 
     func say(_ text: String, slow: Bool = false) {
-        synth.stopSpeaking(at: .immediate)
+        stop()
         let u = AVSpeechUtterance(string: text)
         u.voice = voice
-        u.rate = slow ? AVSpeechUtteranceDefaultSpeechRate * 0.6 : AVSpeechUtteranceDefaultSpeechRate * 0.95
-        synth.speak(u)
+        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.78
+        current = u
+        playing = Playing(text: text, slow: slow)
+        onPlay?()
+        if slow { stretched(u) } else { synth.speak(u) }
+    }
+
+    /// La velocità della voce di sistema quasi non cambia sulle parole singole: per il "Lento" si sintetizza e poi si allunga l'audio.
+    private func stretched(_ u: AVSpeechUtterance) {
+        let id = ObjectIdentifier(u)
+        let take = SpeechTake()
+        synth.write(u) { [weak self] b in
+            guard let p = b as? AVAudioPCMBuffer else { return }
+            if p.frameLength > 0 { take.append(p); return }
+            Task { @MainActor in
+                guard let self, let c = self.current, ObjectIdentifier(c) == id else { return }
+                guard let buf = take.buffer(), (try? self.player.play(buf, rate: 0.55, done: { [weak self] in
+                    self?.current = nil; self?.playing = nil
+                })) != nil else { self.current = nil; self.playing = nil; return }
+            }
+        }
+    }
+
+    /// Avvia la lettura, oppure la ferma se è già in corso la stessa.
+    func toggle(_ text: String, slow: Bool = false) {
+        if playing == Playing(text: text, slow: slow) { stop() } else { say(text, slow: slow) }
+    }
+
+    func stop() {
+        current = nil
+        if playing != nil { playing = nil }
+        player.stop()
+        synth.stopSpeaking(at: .immediate)
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in
+            // una lettura vecchia che finisce non deve spegnere quella nuova
+            guard self.playing?.slow != true, let c = self.current, ObjectIdentifier(c) == id else { return }
+            self.current = nil
+            self.playing = nil
+        }
     }
 }

@@ -167,6 +167,7 @@ struct PronDetail: View {
     @EnvironmentObject var audio: LiveAudioModel
     var text: LyricText
     @ObservedObject var draft: TextDraft
+    @AppStorage("pronReadable") private var showReadable = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -180,22 +181,41 @@ struct PronDetail: View {
                 if store.lexicon == nil {
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text(store.lexiconError ?? "Carico il dizionario di pronuncia…").font(.system(size: 12)).foregroundStyle(Theme.text2) }
                 }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Array(text.lines.enumerated()), id: \.offset) { _, line in
-                            LineRow(line: line, attempt: text.results[line], textID: text.id)
+                if store.lexicon != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Toggle("Come si legge", isOn: $showReadable).toggleStyle(.checkbox)
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text2).fixedSize()
+                        if showReadable {
+                            Text(ReadableSpelling.legend).font(.system(size: 11)).foregroundStyle(Theme.text3)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
-                .scrollIndicators(.never)
+                SongVoiceBar(voice: pron.song, text: text)
+                ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(text.lines.enumerated()), id: \.offset) { i, line in
+                            FollowingRow(voice: pron.song, row: i, line: line, attempt: text.results[line], textID: text.id)
+                        }
+                    }
+                    .padding(.trailing, 20)   // spazio per la barra, che a volte si sovrappone al contenuto
+                    .background(AlwaysVisibleScroller())
+                }
+                .scrollIndicators(.visible)
+                .modifier(ReadingFollower(voice: pron.song, proxy: proxy))
+                }
                 Label("Il riconoscimento capisce parole, non singoli suoni: se una parola esce come un'altra parola inglese ti dico quale suono è cambiato; se esce giusta, è comprensibile (non per forza perfetta). Il giudizio è indicativo.", systemImage: "info.circle")
                     .font(.system(size: 11)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
-            VStack(spacing: 14) {
-                WordPanel(text: text)
-                SummaryCard(text: text)
+            ScrollView {
+                VStack(spacing: 14) {
+                    WordPanel(text: text)
+                    SummaryCard(text: text)
+                }
             }
+            .scrollIndicators(.automatic)
             .frame(width: 300)
         }
         }
@@ -241,7 +261,7 @@ extension PronDetail {
                 .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.good).lineLimit(1).fixedSize()
                 .help(phone && whisper ? "Attivi il giudice a fonemi (TH, H, R, vocali) e Whisper (parole scambiate)." : (phone ? "Attivo solo il giudice a fonemi." : "Attivo solo Whisper: manca il modello a fonemi (disco esterno scollegato?)."))
         case .loading:
-            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Carico i modelli…").font(.system(size: 11.5)).foregroundStyle(Theme.text3) }
+            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Carico i modelli…").font(.system(size: 11.5)).foregroundStyle(Theme.text3).lineLimit(1) }
         case .unavailable(let why):
             Label("Motore base", systemImage: "exclamationmark.circle").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.warn).lineLimit(1).fixedSize().help(why)
         case .off:
@@ -254,15 +274,20 @@ struct LineRow: View {
     @EnvironmentObject var store: PronunciationStore
     @EnvironmentObject var pron: PronunciationSession
     @EnvironmentObject var audio: LiveAudioModel
+    var row: Int
     var line: String
     var attempt: LineAttempt?
     var textID: UUID
+    /// Parola (tra quelle valutabili) che il cantante sta dicendo nell'ascolto continuo.
+    var singing: Int?
+    @AppStorage("pronReadable") private var showReadable = true
 
     var recording: Bool { pron.state == .recording(line) }
     var analyzing: Bool { pron.state == .analyzing(line) }
 
     var body: some View {
         let words = Lyrics.words(line)
+        let sungIndex = singing.flatMap { k in words.indices.filter { !words[$0].key.isEmpty }.dropFirst(k).first }
         // risultato per indice visualizzato
         var results: [Int: WordResult] = [:]
         if let r = attempt?.report {
@@ -284,12 +309,21 @@ struct LineRow: View {
             .buttonStyle(.plain)
             .disabled(pron.busy && !recording)
             .help(recording ? "Ferma (si ferma anche da solo quando smetti)" : "Leggi o canta questa riga")
+            LineListenButtons(examples: pron.examples, voice: pron.song, line: line, row: row).disabled(pron.busy)
             VStack(alignment: .leading, spacing: 5) {
                 WordFlow(spacing: 5, lineSpacing: 4) {
                     ForEach(Array(words.enumerated()), id: \.offset) { i, w in
                         WordChip(word: w, result: results[i], spots: store.spots(w.key), tried: attempt != nil,
-                                 selected: pron.selectionKey == "\(line)#\(i)") { pron.selection = (line, i) }
+                                 selected: pron.selectionKey == "\(line)#\(i)", singing: i == sungIndex) {
+                            pron.selection = (line, i)
+                            // durante l'ascolto continuo il clic salta a quella parola
+                            if pron.song.reading { pron.song.read(from: .init(line: row, word: words.prefix(i).filter { !$0.key.isEmpty }.count)) }
+                        }
                     }
+                }
+                if showReadable, let r = store.readable(line) {
+                    Text(r).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.accent2)
+                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.leading, 5)
                 }
                 if recording {
                     HStack(spacing: 8) {
@@ -304,15 +338,40 @@ struct LineRow: View {
                     Text("Capito: \"\(r.heardText)\"").font(.system(size: 11.5)).foregroundStyle(Theme.text3).lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let r = attempt?.report {
                 Text("\(r.score)%").font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(scoreColor(r.score))
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(recording ? 0.08 : 0.035)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(recording ? Theme.accent.opacity(0.6) : Theme.stroke))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(recording || singing != nil ? 0.08 : 0.035)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(recording || singing != nil ? Theme.accent.opacity(0.6) : Theme.stroke))
     }
+}
+
+/// Barra di scorrimento sempre visibile e trascinabile, anche se il Mac la nasconde quando non si scorre.
+struct AlwaysVisibleScroller: NSViewRepresentable {
+    final class Probe: NSView {
+        private var observer: NSObjectProtocol?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let o = observer { NotificationCenter.default.removeObserver(o); observer = nil }
+            guard window != nil else { return }
+            // macOS ripristina lo stile di sistema quando cambia il mouse o l'impostazione
+            observer = NotificationCenter.default.addObserver(forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.async { self?.apply() }
+            }
+            DispatchQueue.main.async { [weak self] in self?.apply() }
+        }
+        func apply() {
+            guard let s = enclosingScrollView else { return }
+            if !s.hasVerticalScroller { s.hasVerticalScroller = true }
+            if s.autohidesScrollers { s.autohidesScrollers = false }
+            if s.scrollerStyle != .legacy { s.scrollerStyle = .legacy }
+        }
+    }
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ v: Probe, context: Context) { DispatchQueue.main.async { v.apply() } }
 }
 
 struct LevelBar: View {
@@ -334,6 +393,7 @@ struct WordChip: View {
     var spots: [PitfallSpot]
     var tried: Bool
     var selected: Bool
+    var singing = false
     var action: () -> Void
 
     var body: some View {
@@ -342,10 +402,10 @@ struct WordChip: View {
         Button(action: action) {
             Text(word.display)
                 .font(.system(size: 15.5, weight: tried && result?.grade != .good ? .semibold : .regular))
-                .foregroundStyle(color)
+                .foregroundStyle(singing ? .white : color)
                 .strikethrough(result?.grade == .missed, color: .white.opacity(0.5))
                 .padding(.horizontal, 5).padding(.vertical, 3)
-                .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Color.white.opacity(0.14) : (tried && result != nil && result?.grade != .good ? color.opacity(0.12) : .clear)))
+                .background(RoundedRectangle(cornerRadius: 6).fill(singing ? Theme.accent.opacity(0.85) : selected ? Color.white.opacity(0.14) : (tried && result != nil && result?.grade != .good ? color.opacity(0.12) : .clear)))
                 .overlay(alignment: .bottom) {
                     if !tried && risk >= 3 {
                         Rectangle().fill(Theme.accent.opacity(risk >= 5 ? 0.95 : 0.6)).frame(height: 2).padding(.horizontal, 5).offset(y: -1)
@@ -375,13 +435,15 @@ struct WordPanel: View {
                 }
                 if let ipa = store.ipa(w.key) {
                     Text("/\(ipa)/").font(.system(size: 16, weight: .medium, design: .serif)).foregroundStyle(Theme.accent2)
+                    if let r = store.readableWord(w.key) {
+                        Text("Si legge: \(r)").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.text2)
+                    }
                 } else if store.lexicon != nil {
                     Text("Parola non nel dizionario").font(.system(size: 12)).foregroundStyle(Theme.text3)
                 }
-                HStack(spacing: 6) {
-                    Button { pron.examples.say(w.key) } label: { Label("Ascolta", systemImage: "speaker.wave.2.fill") }.buttonStyle(GhostButtonStyle())
-                    Button { pron.examples.say(w.key, slow: true) } label: { Label("Lento", systemImage: "tortoise.fill") }.buttonStyle(GhostButtonStyle())
-                }
+                WordListenButtons(examples: pron.examples, voice: pron.song, key: w.key,
+                                  rows: text.lines.indices.filter { text.lines[$0] == sel.line },
+                                  word: words.prefix(min(sel.index, words.count - 1)).filter { !$0.key.isEmpty }.count)
                 if let r = result, !r.issues.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(r.heard.map { "HAI DETTO: \"\($0)\"" } ?? "NON RICONOSCIUTA").font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(pronColor(r.grade))
@@ -406,7 +468,7 @@ struct WordPanel: View {
                 }
             } else {
                 Label("Tocca una parola", systemImage: "hand.point.up.left").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                Text("Vedi la trascrizione IPA, l'esempio audio e cosa curare. Le parole sottolineate hanno suoni difficili per chi parla italiano.")
+                Text("Vedi la trascrizione IPA, l'esempio audio e cosa curare. Per sentire la riga intera usa l'altoparlante accanto al microfono. Le parole sottolineate hanno suoni difficili per chi parla italiano.")
                     .font(.system(size: 12)).foregroundStyle(Theme.text2).fixedSize(horizontal: false, vertical: true)
             }
         }

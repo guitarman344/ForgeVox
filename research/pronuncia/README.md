@@ -44,7 +44,7 @@ I due giudici sono complementari:
 
 Prova con accento vero (voce italiana Alice contro Samantha, 8 frasi, soglia 2): Samantha 1 parola segnalata su 45; Alice 27 su 45, cioè 13 TH (θ→t, ð→d), 10 R vibrate, 2 H mute, 2 /ŋ/→/ŋɡ/. Sono gli errori che un italiano fa davvero.
 
-Nota pratica: il modello è in formato pickle e si carica solo con PyTorch 2.6 o successivo (`~/ComfyUI/.venv`). Whisper gira nell'altro ambiente (`~/Documents/ComfyUI/.venv`). La cache di Hugging Face sta sul disco esterno Lexar.
+Nota pratica: il modello è in formato pickle e si carica solo con PyTorch 2.6 o successivo. Entrambi i giudici girano nell'ambiente di ForgeVox (`scripts/crea-ambiente-python.sh`); `whisper_eval.py` richiede in più `soundfile`. La cache di Hugging Face sta sul disco esterno Lexar.
 
 ## Nell'app (0.4.1)
 
@@ -103,10 +103,11 @@ Più avanti (v0.5, con la separazione delle tracce): confronto con la voce origi
 ## Come rifare l'esperimento
 
 ```bash
-PY=~/Documents/ComfyUI/.venv/bin/python
-$PY make_corpus.py /tmp/corpus
-$PY whisper_eval.py /tmp/corpus ../../Support/cmudict.dict
-~/ComfyUI/.venv/bin/python gop_eval.py /tmp/corpus ../../Support/cmudict.dict
+PY="$HOME/Library/Application Support/ForgeVox/python/bin/python"
+uv pip install --python "$PY" soundfile
+"$PY" make_corpus.py /tmp/corpus
+"$PY" whisper_eval.py /tmp/corpus ../../Support/cmudict.dict
+"$PY" gop_eval.py /tmp/corpus ../../Support/cmudict.dict
 open -W --env FORGEVOX_PRONBENCH=/tmp/corpus ../../build/ForgeVox.app
 open -W --env FORGEVOX_PRONBENCH=/tmp/corpus --env FORGEVOX_PRONBENCH_MANIFEST=manifest_whisper.json ../../build/ForgeVox.app
 python3 report.py /tmp/corpus

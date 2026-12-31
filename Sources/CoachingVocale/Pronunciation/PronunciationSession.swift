@@ -26,6 +26,14 @@ final class PronunciationSession: ObservableObject {
     private var textID: UUID?
     var lexicon: () -> Lexicon? = { nil }
     let examples = SpeechExamples()
+    /// Le stesse parole dalla voce vera del brano.
+    let song = SongVoice()
+
+    init() {
+        examples.onPlay = { [weak self] in self?.song.stop() }
+        song.onPlay = { [weak self] in self?.examples.stop() }
+    }
+
     /// Giudici suono per suono (aiutante Python); senza, resta il motore base.
     let judge = PronunciationJudge()
     @Published private(set) var engine: PronunciationJudge.Status = .off
@@ -52,6 +60,7 @@ final class PronunciationSession: ObservableObject {
         guard state == .idle, !demo else { return }
         guard lexicon() != nil else { message = "Sto ancora caricando il dizionario: riprova tra un attimo."; return }
         message = nil
+        examples.stop(); song.stop()   // la voce di esempio non deve finire nella registrazione
         recorder?.arm(maxSeconds: 30)
         startedAt = CACurrentMediaTime(); lastLoud = startedAt
         voicedTime = 0; elapsed = 0

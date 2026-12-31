@@ -120,6 +120,11 @@ struct ContentView: View {
             NSApp.terminate(nil)
             return
         }
+        if let path = ProcessInfo.processInfo.environment["FORGEVOX_SONGVOICETEST"] {
+            await SongVoiceTest.run(to: path, store: pstore, songs: songs, pron: pron)
+            NSApp.terminate(nil)
+            return
+        }
         if let path = ProcessInfo.processInfo.environment["FORGEVOX_PRONTEST"] {
             pstore.loadLexiconNow()
             if let lex = pstore.lexicon { await PronTest.run(to: path, lexicon: lex) }
@@ -170,8 +175,14 @@ struct ContentView: View {
                 pstore.loadLexiconNow()
                 var t = LyricText(title: "Silver Haze (mio inedito)", text: PronunciationSession.demoText)
                 if let lex = pstore.lexicon { t.results = PronunciationSession.demoResults(lex) }
+                var cover = DemoMode.sampleSongs()[0]
+                cover.title = "Silver Haze"; cover.guideKind = .audio; cover.guideFile = "voce.m4a"
+                songs.useDemo([cover]); t.songID = cover.id
+                let keys = SongAlignment.words(of: t)
+                pron.song.showDemo(SongAlignment(words: keys, lines: keys.enumerated().map { i, l in l.indices.map { [Double(i * 4) + Double($0) * 0.4, Double(i * 4) + Double($0) * 0.4 + 0.3] } }))
                 pstore.useDemo([t, LyricText(title: "Frasi di riscaldamento", text: "Think of three things\nHold your breath and let it go")])
                 ui.section = .pronunciation
+                if ProcessInfo.processInfo.environment["FORGEVOX_DEMO_READING"] != nil { pron.song.showDemoReading(.init(line: 1, word: 3)) }
                 if scenario == "pronuncia" { pron.selection = ("Through the thin and silver haze", 2) }
                 else { pron.selection = ("I hear the rhythm of your heart", 3); pron.showDemoRecording("And I'm still dreaming of the start") }
             case "metronome":
@@ -188,6 +199,9 @@ struct ContentView: View {
             default: break
             }
             if let path = DemoMode.snapshotPath {
+                if let w = ProcessInfo.processInfo.environment["FORGEVOX_SNAPSHOT_WIDTH"].flatMap(Double.init), let win = NSApp.windows.first(where: { $0.isVisible }) {
+                    win.setContentSize(NSSize(width: w, height: 760))
+                }
                 try? await Task.sleep(for: .seconds(3.5))
                 DemoMode.snapshot(to: path)
                 NSApp.terminate(nil)

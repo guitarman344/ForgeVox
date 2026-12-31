@@ -14,6 +14,9 @@ enum AppPaths {
         return new
     }()
 
+    /// Python riservato agli aiutanti di ForgeVox, creato da scripts/crea-ambiente-python.sh.
+    nonisolated static let python: String = root.appendingPathComponent("python/bin/python").path
+
     /// Cartella del progetto, ricavata da dove è stato compilato questo file (solo sul Mac di sviluppo).
     nonisolated static let projectRoot: URL = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

@@ -38,6 +38,9 @@ Limiti: la separazione non è perfetta (cori e doppie voci possono confondere la
   - S sonora
   - finale -ed
 - **Leggi o canta una riga**: il riconoscimento vocale del Mac, **solo in locale**, ascolta cosa capirebbe un madrelingua. Ogni parola diventa verde, gialla o rossa. Se una parola esce come un'altra ("think" → "sink"), l'app ti dice quale suono è cambiato e come correggerlo.
+- **Come si legge**: sotto ogni riga c'è la pronuncia scritta con suoni vicini all'italiano, con le parole legate e la T morbida americana ("get it" → "ghed‿it"). Viene dal dizionario, non dalla registrazione del brano, e si può nascondere.
+- **Ascolto della riga intera**: altoparlante (normale) e tartaruga (lento) accanto al microfono, con la voce inglese del Mac.
+- **Dalla canzone vera**: se il brano è in Cover e karaoke, l'app trova ogni parola nella voce separata (Whisper + modello a fonemi, in locale, circa un minuto la prima volta: `Support/pronuncia/align_song.py`) e la fa ascoltare com'è cantata, anche rallentata. "Ascolta tutto" lo fa scorrere di seguito, a tempo come nel brano, con la parola evidenziata e tre velocità. I tempi restano in `parole.json` nella cartella del brano.
 - **Parlato o cantato**: nel canto le vocali modificate per stile (ship → sheep, I → Ah) pesano meno.
 - **Riepilogo** degli errori più frequenti sul testo.
 
@@ -131,6 +134,7 @@ Sources/
   VoiceCore/            logica pura, senza interfaccia (riusabile su iOS)
     YinDetector.swift   rilevamento della nota (YIN + vDSP) e PitchTracker
     ProfileAnalysis.swift  estensione, tessitura, passaggio, stabilità, classificazione
+    ReadableSpelling.swift pronuncia scritta all'italiana ("come si legge")
     Pronunciation.swift fonemi e IPA (CMUdict), errori tipici degli italiani, confronto testo atteso / riconosciuto
     Latency.swift       taratura del ritardo audio: attacchi dei clic e confronto
     SongAnalysis.swift  MIDI, melodia dall'audio, BPM, tonalità, valutazione dei brani, trasporto, tap tempo, metronomo
@@ -206,6 +210,7 @@ I profili salvati si trovano in `~/Library/Application Support/ForgeVox/profili.
 - **Prototipo di misura** (`FORGEVOX_PRONTEST=report.txt`, vedi [docs/prototipo-pronuncia.txt](docs/prototipo-pronuncia.txt)): le stesse 10 frasi lette dalla voce inglese Samantha ottengono una media del 94%; lette dalla voce italiana Alice ottengono il 58%. Il riconoscitore ha colto per esempio "three" → "to" (TH) e "love" → "flow" (/ʌ/). Sono voci sintetiche: la taratura vera va fatta sulla voce cantata reale.
 
 - **Separazione**: `Support/karaoke/separate.py` usa l'architettura Hybrid Demucs inclusa in torchaudio con i pesi `hdemucs_high_trained.pt` (319 MB, in `~/Library/Application Support/ForgeVox/modelli`). Lavora a blocchi di 10 s con 1 s di sovrapposizione, sulla GPU del Mac quando disponibile. L'app converte il file in WAV, lancia lo script, poi salva le due tracce in AAC e crea il brano.
+- **Ambiente Python**: pronuncia e separazione usano un ambiente riservato a ForgeVox in `~/Library/Application Support/ForgeVox/python`, creato da `scripts/crea-ambiente-python.sh` (serve `uv`) con le librerie di `Support/python/requirements.txt`. Per usarne un altro si indica `python` in `Pronuncia/motore.json`.
 - **Cambio di tonalità**: `AVAudioUnitTimePitch` su base e guida. L'unità introduce un ritardo (circa 93 ms): clic, pianoforte e voce registrata vengono spostati di altrettanto.
 
 ## Avvertenze

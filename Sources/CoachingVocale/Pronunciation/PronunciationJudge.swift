@@ -36,10 +36,9 @@ final class PronunciationJudge {
     func start() {
         guard status == .off || { if case .unavailable = status { return true }; return false }() else { return }
         let cfg = (try? Data(contentsOf: Self.configURL)).flatMap { try? JSONDecoder().decode(Config.self, from: $0) } ?? Config()
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let pythons = [cfg.python, "\(home)/ComfyUI/.venv/bin/python", "/opt/homebrew/bin/python3"].compactMap { $0 }
+        let pythons = [cfg.python, AppPaths.python, "/opt/homebrew/bin/python3"].compactMap { $0 }
         guard let python = pythons.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-            status = .unavailable("Python non trovato: indica il percorso in motore.json."); return
+            status = .unavailable("Python non trovato: esegui scripts/crea-ambiente-python.sh o indica il percorso in motore.json."); return
         }
         guard let script = Self.resource("pron_judge", "py", dev: "Support/pronuncia/pron_judge.py"),
               let dict = PronunciationStore.dictionaryURL else {

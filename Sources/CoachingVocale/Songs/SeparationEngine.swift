@@ -73,15 +73,14 @@ final class SeparationEngine: ObservableObject {
     /// Motivo per cui la separazione non è disponibile (nil = pronta).
     var unavailable: String? {
         if !FileManager.default.fileExists(atPath: Self.weights.path) { return "Manca il modello di separazione (modelli/hdemucs_high_trained.pt)." }
-        if python == nil { return "Python non trovato: indica il percorso in Pronuncia/motore.json." }
+        if python == nil { return "Python non trovato: esegui scripts/crea-ambiente-python.sh o indica il percorso in Pronuncia/motore.json." }
         if script == nil { return "Script di separazione mancante." }
         return nil
     }
 
     private var python: String? {
         let cfg = (try? Data(contentsOf: PronunciationJudge.configURL)).flatMap { try? JSONDecoder().decode(PronunciationJudge.Config.self, from: $0) }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return [cfg?.python, "\(home)/ComfyUI/.venv/bin/python"].compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
+        return [cfg?.python, AppPaths.python].compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     private var script: URL? { AppPaths.resource("separate", "py", dev: "Support/karaoke/separate.py") }

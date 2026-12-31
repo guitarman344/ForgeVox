@@ -462,6 +462,14 @@ if let dictText = try? String(contentsOfFile: "Support/cmudict.dict", encoding: 
     let missK = PronunciationScorer.merge(miss, findings: [], verify: [2: 6.0])
     check(missV.words[2].grade == .good && missK.words[2].grade == .missed, "Parola \"saltata\": torna buona se l'audio la contiene, resta saltata se manca davvero")
     check(PronunciationScorer.merge(slip, findings: []).words[4].grade == .wrong, "Senza verifica (aiutante assente) resta il giudizio di base")
+    for (line, want) in [
+        ("I hear the rhythm of your heart", "ai hiir dhə rìdhəm‿əv yor hart"),
+        ("Get it, the end of a matter", "ghed‿it, dhi end‿əv‿ə mǽdər"),
+        ("We walked to the church", "wii wokt tə dhə ciərc'"),
+    ] {
+        let got = ReadableSpelling.line(line, lexicon: lex) ?? "nil"
+        check(got == want, "come si legge: \(line) → \(got)")
+    }
     check(Lyrics.lines("[Chorus]\nHello there\n\n  Goodbye  ") == ["Hello there", "Goodbye"] && Lyrics.normalize("“Dreamin’,") == "dreamin'"
           && lex.lookup("dreamin'").first?.phones.last?.symbol == "NG", "Testo: righe, punteggiatura e forme come dreamin'")
 } else {
