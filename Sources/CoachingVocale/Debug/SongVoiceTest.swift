@@ -5,7 +5,7 @@ import VoiceCore
 /// FORGEVOX_SONGVOICETEST=resoconto.txt (i tempi trovati vanno in una cartella temporanea).
 @MainActor
 enum SongVoiceTest {
-    static func run(to path: String, store: PronunciationStore, songs: SongLibrary, pron: PronunciationSession) async {
+    static func run(to path: String, store: PronunciationStore, songs: SongLibrary, pron: PronunciationSession, sep: SeparationEngine) async {
         ClipPlayer.muted = true
         var out: [String] = []
         func log(_ s: String) { out.append(s); try? out.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) }
@@ -19,6 +19,21 @@ enum SongVoiceTest {
         defer { try? FileManager.default.removeItem(at: dir) }
         guard let song = songs.songs.last(where: { $0.guideKind == .audio }), let url = songs.url(song, song.guideFile) else { log("nessun brano"); return }
         let v = pron.song
+        // "Sfoglia…": FORGEVOX_SONGVOICETEST_FILE = canzone completa, …_VOICE = sola voce. I brani di prova vengono cancellati.
+        let env = ProcessInfo.processInfo.environment
+        for (path, full) in [(env["FORGEVOX_SONGVOICETEST_FILE"], true), (env["FORGEVOX_SONGVOICETEST_VOICE"], false)] {
+            guard let path, let text = store.texts.first(where: { $0.title == env["FORGEVOX_SONGVOICETEST_TITLE"] }) else { continue }
+            var id: UUID?
+            songs.addVoice(file: URL(fileURLWithPath: path), full: full, sep: sep) { id = $0 }
+            let t = await wait(150) { (id != nil && songs.songs.contains { $0.id == id }) || { if case .failed = sep.state { return true }; return false }() }
+            guard let s = songs.songs.first(where: { $0.id == id }) else { log("Sfoglia (\(full)): ERRORE \(sep.state) \(songs.error ?? "")"); continue }
+            v.load(text: text, voice: songs.url(s, s.guideFile), folder: songs.folder(s))
+            _ = await wait(120) { v.state == .ready || { if case .failed = v.state { return true }; return false }() }
+            log("Sfoglia, \(full ? "canzone completa" : "sola voce"): brano \"\(s.title)\" pronto in \(String(format: "%.0f", t)) s, \(v.state), righe trovate \(text.lines.indices.filter { v.has(line: $0) }.count)")
+            v.cancel()
+            try? FileManager.default.removeItem(at: songs.folder(s))
+        }
+        if env["FORGEVOX_SONGVOICETEST_FILE"] != nil { log("fine"); return }
         let only = ProcessInfo.processInfo.environment["FORGEVOX_SONGVOICETEST_TITLE"]
         for text in store.texts where only == nil || text.title == only {
             v.load(text: text, voice: url, folder: dir, retry: true)

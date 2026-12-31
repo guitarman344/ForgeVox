@@ -81,6 +81,13 @@ final class PronunciationStore: ObservableObject {
         persist()
     }
 
+    /// Collega un brano a un testo senza cambiare il testo aperto.
+    func link(song: UUID?, to id: UUID) {
+        guard let i = texts.firstIndex(where: { $0.id == id }) else { return }
+        texts[i].songID = song; texts[i].songOff = song == nil
+        persist()
+    }
+
     func delete(_ t: LyricText) {
         texts.removeAll { $0.id == t.id }
         if selectedID == t.id { selectedID = texts.first?.id }

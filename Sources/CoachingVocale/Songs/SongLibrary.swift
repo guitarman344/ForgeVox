@@ -172,8 +172,9 @@ final class SongLibrary: ObservableObject {
     }
 
     /// Crea un brano copiando i file nella cartella dell'app e analizzandoli.
-    func importSong(title: String, backing: URL?, guide: URL?, origin: String? = nil) {
-        guard backing != nil || guide != nil else { return }
+    @discardableResult
+    func importSong(title: String, backing: URL?, guide: URL?, origin: String? = nil) -> UUID? {
+        guard backing != nil || guide != nil else { return nil }
         var s = Song(title: title.isEmpty ? (backing ?? guide)!.deletingPathExtension().lastPathComponent : title)
         s.origin = origin
         do {
@@ -192,9 +193,21 @@ final class SongLibrary: ObservableObject {
             }
         } catch {
             self.error = "Non riesco a copiare i file: \(error.localizedDescription)"
-            return
+            return nil
         }
         analyze(s)
+        return s.id
+    }
+
+    /// Aggiunge un file scelto dall'utente per ascoltarne la voce: una canzone completa viene prima separata,
+    /// una traccia di sola voce si usa così com'è. `done` riceve il brano creato (ancora in analisi).
+    func addVoice(file: URL, full: Bool, sep: SeparationEngine, done: @escaping (UUID) -> Void) {
+        let title = file.deletingPathExtension().lastPathComponent
+        if full {
+            sep.start(file: file, title: title) { base, voce, title in
+                if let id = self.importSong(title: title, backing: base, guide: voce, origin: "separazione") { done(id) }
+            }
+        } else if let id = importSong(title: title, backing: nil, guide: file) { done(id) }
     }
 
     /// Analisi in sottofondo: BPM della base, melodia dalla guida, tonalità.

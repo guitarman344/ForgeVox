@@ -117,20 +117,26 @@ def main():
     def score(words, i):
         v = [q for (l, _), a in words.items() if l == i for q in a[2]]
         return sum(v) / len(v) if v else 0
+    def near(words, i):
+        """Quota di parole che Whisper ha sentito uguali nello stesso punto (i ritornelli uguali non confondono)."""
+        ks = [k for k in range(len(lines[i])) if (i, k) in words]
+        ok = sum(any(h == lines[i][k] and abs(c["timestamp"][0] - words[(i, k)][0]) < 0.7 for h, c in zip(heard, chunks)) for k in ks)
+        return ok / len(ks) if ks else 0
+    # se il file contiene solo una parte della canzone, le righe che non ci sono si tolgono dai due estremi
     while True:
         words = align(lo, hi)
-        if lo < first and score(words, lo) < 0.25: lo += 1
-        elif hi > last and score(words, hi) < 0.25: hi -= 1
-        else: break
+        weak = [i for i in (lo, hi) if near(words, i) < 0.4 and score(words, i) < 0.25]
+        if not weak: break
+        if lo in weak: lo += 1
+        if hi in weak and hi > lo: hi -= 1
+        if hi - lo < 2: emit({"error": "Il testo non corrisponde alla voce di questo brano."}); return
 
     out = [None] * len(lines)
     for i in range(lo, hi + 1):
         ks = [k for k in range(len(lines[i])) if (i, k) in words]
         if not ks: continue
-        # conferma: Whisper ha sentito la stessa parola nello stesso punto (i ritornelli uguali non confondono),
-        # oppure il modello a fonemi è sicuro da solo; altrimenti meglio nessun audio che quello sbagliato
-        near = sum(any(h == lines[i][k] and abs(c["timestamp"][0] - words[(i, k)][0]) < 0.7 for h, c in zip(heard, chunks)) for k in ks)
-        if near < 0.4 * len(ks) and score(words, i) < 0.15: continue
+        # conferma da Whisper, oppure modello a fonemi sicuro da solo; altrimenti meglio nessun audio che quello sbagliato
+        if near(words, i) < 0.4 and score(words, i) < 0.15: continue
         out[i] = [[round(words[(i, k)][0], 2), round(words[(i, k)][1], 2)] if (i, k) in words else None for k in range(len(lines[i]))]
     emit({"lines": out})
 

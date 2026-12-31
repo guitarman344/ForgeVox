@@ -6,6 +6,7 @@ struct SongVoiceBar: View {
     @EnvironmentObject var store: PronunciationStore
     @EnvironmentObject var songs: SongLibrary
     @EnvironmentObject var pron: PronunciationSession
+    @EnvironmentObject var sep: SeparationEngine
     @ObservedObject var voice: SongVoice
     var text: LyricText
 
@@ -48,17 +49,32 @@ struct SongVoiceBar: View {
     private func bar(stacked: Bool) -> some View {
         HStack(spacing: 10) {
             Label("Canzone", systemImage: "music.mic").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text2).fixedSize()
-            if candidates.isEmpty {
-                Text("Importa il brano in Cover e karaoke per ascoltare le parole dal cantante.").font(.system(size: 11.5)).foregroundStyle(Theme.text3)
+            Menu(chosen.map { $0.title.count > 18 ? $0.title.prefix(17) + "…" : $0.title } ?? "Scegli il brano") {
+                ForEach(candidates) { s in Button(s.title) { store.link(song: s.id, to: text.id) } }
+                if !candidates.isEmpty { Divider() }
+                Button("Sfoglia…") { browse() }.disabled(sep.busy || songs.busy != nil)
+                if chosen != nil { Button("Nessun brano") { store.link(song: nil, to: text.id) } }
+            }
+            .fixedSize()
+            if sep.busy {
+                if case .separating(let p) = sep.state { ProgressView(value: p).frame(width: 90) } else { ProgressView().controlSize(.small) }
+                Text("Separo la voce dalla base…").font(.system(size: 11.5)).foregroundStyle(Theme.text3).lineLimit(1)
+                Button("Annulla") { sep.cancel() }.controlSize(.small)
+            } else if songs.busy != nil {
+                ProgressView().controlSize(.small)
+                Text("Preparo il brano…").font(.system(size: 11.5)).foregroundStyle(Theme.text3).lineLimit(1)
+            } else if case .failed(let why) = sep.state {
+                Text(why).font(.system(size: 11.5)).foregroundStyle(Theme.warn).lineLimit(2)
+                Button("Chiudi") { sep.clearError() }.controlSize(.small)
+            } else if let why = songs.error {
+                Text(why).font(.system(size: 11.5)).foregroundStyle(Theme.warn).lineLimit(2)
+                Button("Chiudi") { songs.error = nil }.controlSize(.small)
             } else {
-                Menu(chosen.map { $0.title.count > 18 ? $0.title.prefix(17) + "…" : $0.title } ?? "Scegli il brano") {
-                    ForEach(candidates) { s in Button(s.title) { link(s) } }
-                    Divider()
-                    Button("Nessun brano") { link(nil) }
-                }
-                .fixedSize()
                 switch voice.state {
-                case .none: EmptyView()
+                case .none:
+                    if chosen == nil {
+                        Text("Scegli o sfoglia una canzone per sentire le parole dal cantante.").font(.system(size: 11.5)).foregroundStyle(Theme.text3).lineLimit(2)
+                    }
                 case .working(let p):
                     ProgressView(value: p).frame(width: 90)
                     Text("Cerco le parole nella voce… (circa un minuto, solo la prima volta)").font(.system(size: 11.5)).foregroundStyle(Theme.text3)
@@ -72,10 +88,17 @@ struct SongVoiceBar: View {
         }
     }
 
-    private func link(_ s: Song?) {
-        var t = text
-        t.songID = s?.id; t.songOff = s == nil
-        store.save(t)
+    /// Sceglie un file audio dal Mac e lo collega a questo testo.
+    private func browse() {
+        guard let file = songs.choose(SongLibrary.audioTypes, prompt: "Scegli il file della canzone") else { return }
+        let a = NSAlert()
+        a.messageText = "Cosa contiene \"\(file.lastPathComponent)\"?"
+        a.informativeText = "Da una canzone completa ForgeVox separa prima la voce dalla base, sul tuo Mac. Il file originale non viene modificato."
+        a.addButton(withTitle: "Canzone completa"); a.addButton(withTitle: "Solo la voce"); a.addButton(withTitle: "Annulla")
+        let r = a.runModal()
+        guard r != .alertThirdButtonReturn else { return }
+        let id = text.id
+        songs.addVoice(file: file, full: r == .alertFirstButtonReturn, sep: sep) { [weak store] song in store?.link(song: song, to: id) }
     }
 
     /// Se un solo brano ha un titolo compatibile lo collega da sé ("end" ↔ "In The End"); il controllo vero lo fa l'allineamento.
@@ -84,7 +107,7 @@ struct SongVoiceBar: View {
         func set(_ s: String) -> Set<String> { Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)) }
         let mine = set(text.title)
         let match = candidates.filter { let o = set($0.title); return !o.isEmpty && !mine.isEmpty && (o.isSubset(of: mine) || mine.isSubset(of: o)) }
-        if match.count == 1 { link(match[0]) }
+        if match.count == 1 { store.link(song: match[0].id, to: text.id) }
     }
 
     private func load(retry: Bool = false) {

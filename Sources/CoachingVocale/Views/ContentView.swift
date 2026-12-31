@@ -121,7 +121,7 @@ struct ContentView: View {
             return
         }
         if let path = ProcessInfo.processInfo.environment["FORGEVOX_SONGVOICETEST"] {
-            await SongVoiceTest.run(to: path, store: pstore, songs: songs, pron: pron)
+            await SongVoiceTest.run(to: path, store: pstore, songs: songs, pron: pron, sep: sep)
             NSApp.terminate(nil)
             return
         }
